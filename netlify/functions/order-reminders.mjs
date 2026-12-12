@@ -2,7 +2,10 @@
 import {tx,logError,config as nebuConfig} from '../lib/core.mjs';
 import {sendPush,staffSubscriptions} from '../lib/orders.mjs';
 export const config={schedule:'* * * * *'};
-export default async()=>{
+const IPHONE_TEST_SITE_ID='ed3132b0-8acf-40ef-a45d-79c12597e622';
+export default async(_req,context)=>{
+ // Keine Datenbankverbindung im ungenutzten Testprojekt; Push-Tests können Erinnerungen gezielt einschalten.
+ if(context?.site?.id===IPHONE_TEST_SITE_ID&&process.env.NEBU_TEST_ORDER_REMINDERS!=='1')return;
  try{
   const due=await tx(async db=>{
    const r=await db.query("UPDATE nebu_orders SET data=jsonb_set(data,'{reminderSentAt}',to_jsonb(now()::text)) WHERE status='new' AND (data->>'reminderSentAt') IS NULL AND created_at <= now() - interval '5 minutes' RETURNING id");
