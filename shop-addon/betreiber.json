@@ -63,9 +63,9 @@
     },
     "hoster": {
       "name": "Vertrag zur Auftragsverarbeitung mit Netlify",
-      "wert": "Es gilt der Vertrag zur Auftragsverarbeitung von Netlify (Data Processing Agreement) als Teil der Nutzungsbedingungen, mit EU-Standardvertragsklauseln.",
+      "wert": "Es gilt der Vertrag zur Auftragsverarbeitung von Netlify (Data Processing Agreement, Stand 4. Dezember 2026) als Bestandteil unseres Netlify-Vertrags. Netlify ist nach eigenen Angaben nach dem EU-US-Datenschutzrahmen (Data Privacy Framework) zertifiziert. Fällt dieser weg, gelten die EU-Standardvertragsklauseln (Beschluss (EU) 2021/914).",
       "status": "ok",
-      "quelle": "Inhaber, 23.12.2026: Das Netlify Data Processing Agreement (https://www.netlify.com/pdf/netlify-dpa.pdf) ist Bestandteil des Self-Service-Vertrags"
+      "quelle": "https://www.netlify.com/pdf/netlify-dpa.pdf (Stand 04.12.2026), Abschnitte 14.2 und 14.3; Self-Serve Subscription Agreement (Stand 11.12.2026), Abschnitt 6.5; vom Inhaber am 23.12.2026 bestätigt"
     },
     "rechtspruefung": {
       "name": "Rechtliche Prüfung der Datenschutzerklärung",
