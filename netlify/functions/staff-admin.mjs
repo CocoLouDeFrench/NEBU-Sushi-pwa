@@ -6,9 +6,10 @@ import {requireStaff,hashPin,validatePin,validateName,nameKey} from '../lib/auth
 const equal=(a,b)=>{if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let v=0;for(let i=0;i<a.length;i++)v|=a.charCodeAt(i)^b.charCodeAt(i);return v===0};
 const UUID=/^[0-9a-f-]{36}$/i;
 import {FAELLIG} from './order-retention.mjs';
+import {mitZugang} from '../lib/zugang.mjs';
 const ACTIONS=['bootstrap','list','create','update','revoke','audit','settings','retention-preview','retention-hold'];
 
-export default async req=>{
+export default mitZugang(async req=>{
  if(req.method!=='POST')return json({error:'Methode nicht erlaubt'},405);
  const {body,error}=await readJson(req,8192);if(error)return error;
  if(!ACTIONS.includes(body.action))return json({error:'Ungültige Aktion'},400);
@@ -67,7 +68,7 @@ export default async req=>{
    }
    case 'audit':{
     const limit=Math.min(500,Math.max(1,Number(body.limit)||100));
-    const rows=(await pool().query('SELECT at,staff_name,action,order_id,detail FROM nebu_audit ORDER BY at DESC LIMIT $1',[limit])).rows;
+    const rows=(await pool().query(`SELECT a.at,a.staff_name,a.action,a.order_id,a.detail,(o.data->>'nr')::int AS nr,o.data->>'nrTag' AS "nrTag" FROM nebu_audit a LEFT JOIN nebu_orders o ON o.id=a.order_id ORDER BY a.at DESC LIMIT $1`,[limit])).rows;
     return json({entries:rows});
    }
    case 'settings':{
@@ -88,14 +89,15 @@ export default async req=>{
    case 'retention-preview':{
     const ret=await getSetting('retention');
     const r=await pool().query('SELECT count(*)::int AS n FROM nebu_orders WHERE '+FAELLIG,[String(ret.personalDataDays)]);
-    const held=await pool().query("SELECT id, data->'aufbewahrung' AS a FROM nebu_orders WHERE data ? 'aufbewahrung' AND anonymized_at IS NULL ORDER BY created_at DESC LIMIT 200");
-    return json({due:r.rows[0].n,retention:ret,zurueckgestellt:held.rows.map(x=>({id:x.id,grund:x.a.grund,bis:x.a.bis}))});
+    const held=await pool().query(`SELECT id, data->'aufbewahrung' AS a, (data->>'nr')::int AS nr, data->>'nrTag' AS "nrTag" FROM nebu_orders WHERE data ? 'aufbewahrung' AND anonymized_at IS NULL ORDER BY created_at DESC LIMIT 200`);
+    return json({due:r.rows[0].n,retention:ret,zurueckgestellt:held.rows.map(x=>({id:x.id,nr:x.nr,nrTag:x.nrTag,grund:x.a.grund,bis:x.a.bis}))});
    }
    // Kundendaten einer Bestellung länger behalten: 'rechnung' (Buchungsbeleg, 8 Jahre ab Jahresende) oder 'reklamation' (bis zur Aufhebung). grund null hebt auf.
    case 'retention-hold':{
-    const id=String(body.id||'').trim().replace(/^#/,'').toUpperCase(),grund=body.grund;
+    let id=String(body.id||'').trim().replace(/^#/,'').toUpperCase();const grund=body.grund,kurz=id.match(/^(\d{1,5})\s+(?:VOM\s+)?(\d{1,2})\.(\d{1,2})\.(\d{4})$/); // „001 23.12.2026“ oder lange Nummer
     if(!id||id.length>40||!(grund===null||['rechnung','reklamation'].includes(grund)))return json({error:'Bitte Bestellnummer und Grund angeben.'},422);
     return await tx(async db=>{
+     if(kurz)id=(await db.query("SELECT id FROM nebu_orders WHERE data->>'nr'=$1 AND data->>'nrTag'=$2",[String(Number(kurz[1])),kurz[4]+'-'+kurz[3].padStart(2,'0')+'-'+kurz[2].padStart(2,'0')])).rows[0]?.id??'';
      const o=(await db.query('SELECT created_at,anonymized_at FROM nebu_orders WHERE id=$1 FOR UPDATE',[id])).rows[0];
      if(!o)return json({error:'Bestellung nicht gefunden'},404);
      if(o.anonymized_at)return json({error:'Die Kundendaten dieser Bestellung sind bereits entfernt.'},409);
@@ -109,7 +111,7 @@ export default async req=>{
    }
   }
  }catch(e){logError('staff-admin '+body.action,e);return json({error:'Serverfehler'},500)}
-};
+});
 
 // Erst-Einrichtung: nur solange es keinen Inhaber gibt, nur mit dem einmaligen Einrichtungscode
 // (Umgebungsvariable NEBU_OWNER_SETUP_CODE, mind. 16 Zeichen).

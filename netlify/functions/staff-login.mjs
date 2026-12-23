@@ -1,11 +1,12 @@
 // Anmeldung, Verlängerung und Abmeldung für persönliche Mitarbeiterzugänge.
 import {json,readJson,clientIp,sha256,tx,pool,rateLimited,audit,logError,config} from '../lib/core.mjs';
 import {nameKey,checkPin,dummyCheck,issueTokens,readToken,loadSession,SHIFT_SECONDS} from '../lib/auth.mjs';
+import {mitZugang} from '../lib/zugang.mjs';
 
 const FAIL_LIMIT=5,LOCK_MINUTES=15;
 const generic=()=>json({error:'Name oder PIN falsch.'},403);
 
-export default async req=>{
+export default mitZugang(async req=>{
  if(req.method!=='POST')return json({error:'Methode nicht erlaubt'},405);
  if(!config.sessionSecret||config.sessionSecret.length<32)return json({error:'Anmeldung noch nicht eingerichtet'},503);
  const {body,error}=await readJson(req,4096);if(error)return error;
@@ -53,4 +54,4 @@ export default async req=>{
   });
   return json(await issueTokens(session,st));
  }catch(e){logError('staff-login',e);return json({error:'Anmeldung vorübergehend nicht verfügbar'},503)}
-};
+});

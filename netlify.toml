@@ -3,3 +3,5 @@
   command = "node scripts/build.mjs"
   publish = "dist"
   functions = "netlify/functions"
+  # Zugangsschutz der Testseite; der Build legt die Datei nur im Test an, live bleibt der Ordner leer.
+  edge_functions = "dist-edge"

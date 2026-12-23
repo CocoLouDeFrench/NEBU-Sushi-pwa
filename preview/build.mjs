@@ -38,6 +38,7 @@ const pglite=path.dirname(createRequire(import.meta.url).resolve('@electric-sql/
 await esbuild.build({entryPoints:[r('preview/server.js')],outfile:path.join(OUT,'server.bundle.js'),bundle:true,format:'iife',globalName:'NebuServer',platform:'browser',target:'es2022',charset:'utf8',legalComments:'none',loader:{'.sql':'text'},external:['node:*','fs','path','fs/promises','crypto','url','util'],logLevel:'error',
  define:{'process.env.ADMIN_PASSWORD':'"vorschau"','import.meta.url':'"https://nebu.test/"'},
  plugins:[{name:'attrappen',setup(b){
+  b.onLoad({filter:/netlify\/lib\/zugang\.mjs$/},()=>({contents:'export const mitZugang=fn=>fn;',loader:'js'})); // Zugang regelt hier claude.ai
   b.onResolve({filter:/^(@netlify\/(blobs|database)|web-push)$/},()=>({path:r('preview/mocks.js')}));
   b.onLoad({filter:/netlify\/functions\/(delivery-check|shop-state-preview)\.mjs$/},a=>({contents:"import {mockFetch as fetch} from '../../preview/services.js';\n"+fs.readFileSync(a.path,'utf8'),loader:'js',resolveDir:path.dirname(a.path)}));
  }}]});

@@ -6,10 +6,11 @@ import {requireStaff} from '../lib/auth.mjs';
 import {rowToOrder,staffView,langeNotiz,applyStaffUpdate,orderColumns,sendPush,CUSTOMER_MESSAGES,FINAL_STATES,PICKUP_ETA_CHOICES,pickupPreset} from '../lib/orders.mjs';
 
 import {SWITCHES,clock,deliverySituation,planAcceptance,suggestEta,driverPlan} from '../lib/delivery.mjs';
+import {mitZugang} from '../lib/zugang.mjs';
 
 const UPDATE_FIELDS=new Set(['action','id','expectedVersion','status','eta','riskReviewed','cancelReason','paymentReceived','paymentReason']);
 
-export default async req=>{
+export default mitZugang(async req=>{
  if(!['GET','POST'].includes(req.method))return json({error:'Methode nicht erlaubt'},405);
  const auth=await requireStaff(req);if(auth.error)return auth.error;
  try{
@@ -93,4 +94,4 @@ export default async req=>{
   }
   return json(out.body,out.status);
  }catch(e){logError('nebu-orders',e);return json({error:'Serverfehler'},500)}
-};
+});

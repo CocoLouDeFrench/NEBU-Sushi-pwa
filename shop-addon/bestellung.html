@@ -11,6 +11,7 @@
 main{max-width:560px;margin:0 auto;padding:24px 16px 48px}a{color:var(--gold)}
 .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;margin:16px 0}
 h1{font-size:24px;margin:8px 0}.muted{color:var(--muted);font-size:14px}.big{font-size:20px;font-weight:800}
+.nummer{font-size:40px;font-weight:900;line-height:1.1;margin:0 0 12px}.zeit{font-size:17px;font-weight:700;margin:12px 0}.zeit b{display:block;font-size:34px;font-weight:900;line-height:1.15;color:var(--gold)}
 .steps{list-style:none;padding:0;margin:12px 0}.steps li{padding:8px 0 8px 30px;position:relative;color:var(--muted)}
 .steps li::before{content:'';position:absolute;left:6px;top:14px;width:12px;height:12px;border-radius:50%;border:2px solid var(--border)}
 .steps li.done{color:var(--text)}.steps li.done::before{background:var(--gold);border-color:var(--gold)}
@@ -48,12 +49,12 @@ function render(o){
  const pickup=o.fulfillment==='pickup';
  const flow=pickup?[['new','Bestellung eingegangen'],['accepted','Angenommen'],['preparing','Wird zubereitet'],['ready','Abholbereit'],['picked_up','Abgeholt']]:[['new','Bestellung eingegangen'],['accepted','Angenommen'],['preparing','Wird zubereitet'],['ready','Fertig'],['enroute','Fahrer unterwegs'],['delivered','Zugestellt']];
  const idx=flow.findIndex(([s])=>s===o.status);
- const parts=[h('p',{className:'muted'},'Bestellnummer'),h('p',{className:'big'},'#'+o.id)];
+ const parts=[h('p',{className:'muted'},'Bestellnummer'+(o.createdAt?' vom '+new Date(o.createdAt).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin'}):'')),h('p',{className:o.nr?'nummer':'big'},'#'+(o.nr?String(o.nr).padStart(3,'0'):o.id))];
  if(o.status==='rejected'){parts.push(h('div',{className:'card bad'},h('p',{className:'big'},'Bestellung leider abgelehnt'),o.cancelReason?h('p',{},'Grund: '+o.cancelReason):null))}
  else if(o.status==='delivery_failed'){parts.push(h('div',{className:'card bad'},h('p',{className:'big'},'Zustellung nicht abgeschlossen')))}
  else{
   if(o.status==='new')parts.push(h('p',{},'Wir haben deine Bestellung erhalten und bestätigen sie gleich. Diese Seite aktualisiert sich automatisch.'));
-  if(o.deliveryDueAt&&!['picked_up','delivered'].includes(o.status))parts.push(h('p',{className:'big'},(pickup?'Abholbereit ca. ':'Lieferung ca. ')+time(o.deliveryDueAt)+' Uhr'));
+  if(o.deliveryDueAt&&!['picked_up','delivered'].includes(o.status))parts.push(h('p',{className:'zeit'},(pickup?'Abholbereit ca. ':'Lieferung ca. '),h('b',{},time(o.deliveryDueAt)+' Uhr')));
   if(pickup&&o.eta&&o.acceptedAt&&o.status!=='picked_up')parts.push(h('p',{className:'muted'},'Abholzeit: '+o.eta+' Minuten ab Annahme um '+time(o.acceptedAt)+' Uhr'));
   parts.push(h('ul',{className:'steps'},flow.map(([s,label],i)=>h('li',{className:i<idx?'done':i===idx?'now':''},label))));
  }

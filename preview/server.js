@@ -15,6 +15,7 @@ import {entpacke} from './entpacke.mjs';
 import {istErfunden} from './services.js';
 import menuState from '../netlify/functions/menu-state.mjs';
 import schema1 from '../netlify/database/migrations/20261118043000_nebu_test_orders.sql';
+import schema3 from '../netlify/database/migrations/20261223110000_nebu_tagesnummern.sql';
 import schema2 from '../netlify/database/migrations/20261119190000_nebu_orders_v2.sql';
 import {resetBlobs} from './mocks.js';
 
@@ -69,7 +70,7 @@ export const addLegacy=()=>serial(placeLegacy);
 // Leert alles und legt Zugänge und eine Beispielbestellung an.
 export const reset=()=>serial(async()=>{
  dropNext=false;resetBlobs();
- await query('TRUNCATE nebu_audit, nebu_rate_limits, nebu_push_subscriptions, nebu_settings, nebu_staff_sessions, nebu_staff, nebu_orders CASCADE');
+ await query('TRUNCATE nebu_audit, nebu_rate_limits, nebu_push_subscriptions, nebu_settings, nebu_staff_sessions, nebu_staff, nebu_orders, nebu_day_counters CASCADE');
  await api('staff-admin',{action:'bootstrap',setupCode:env.NEBU_OWNER_SETUP_CODE,...LOGINS.owner});
  const s=await api('staff-login',{action:'login',codeOnly:true,pin:LOGINS.owner.pin,device:'Testbereich'});
  await api('staff-admin',{action:'create',...LOGINS.staff,role:'staff'},s.token);
@@ -96,6 +97,6 @@ export async function start({wasm,initdb,data,fahrzeiten}){
  if(fahrzeiten)nutzeFahrzeiten(fahrzeiten);
  pg=await PGlite.create({pgliteWasmModule:wasm,initdbWasmModule:initdb,fsBundle:data});
  setPoolForTests({query,connect:async()=>({query,release(){}})});clock.now=()=>Date.now();
- await pg.exec("SET TIME ZONE 'UTC'");await pg.exec(schema1);await pg.exec(schema2);
+ await pg.exec("SET TIME ZONE 'UTC'");await pg.exec(schema1);await pg.exec(schema2);await pg.exec(schema3);
  return reset();
 }

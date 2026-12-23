@@ -41,6 +41,9 @@ test('retention hold: invoice and complaint orders keep customer data until rele
  const a=await mk(),b=await mk(),c=await mk();await request(admin,{token:t,body:{action:'settings',set:{retention:{enabled:true,personalDataDays:30}}}});
  assert.equal((await hold('#'+a.toLowerCase(),'rechnung')).aufbewahrung.bis,'2035-01-01T00:00:00+01:00','8 Jahre ab Jahresende');
  assert.equal((await hold(b,'reklamation')).aufbewahrung.bis,null);
+ const z=(await db.query('SELECT data FROM nebu_orders WHERE id=$1',[b])).rows[0].data,[j,mo,d]=z.nrTag.split('-');
+ assert.equal((await hold('#'+String(z.nr).padStart(3,'0')+' '+d+'.'+mo+'.'+j,'reklamation')).id,b,'kurze Nummer mit Datum');
+ assert.equal((await hold('002 01.01.2020','rechnung')).status,404);assert.equal((await hold('002','rechnung')).status,404,'kurze Nummer ohne Datum ist nicht eindeutig');
  assert.equal((await hold('GIBTSNICHT','rechnung')).status,404);assert.equal((await hold(a,'sonst')).status,422);assert.equal((await hold(a)).status,422);
  await request(admin,{token:t,body:{action:'create',name:'Mia',role:'staff',pin:'736251'}});const m=(await request(login,{body:{action:'login',name:'Mia',pin:'736251'},ip:freshIp()})).token;assert.equal((await hold(c,'rechnung',m)).status,403,'nur Inhaber');
  const p=await request(admin,{token:t,body:{action:'retention-preview'}});assert.equal(p.due,1);assert.deepEqual(p.zurueckgestellt.map(x=>x.id).sort(),[a,b].sort());

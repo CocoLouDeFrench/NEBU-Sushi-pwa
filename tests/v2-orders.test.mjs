@@ -225,3 +225,23 @@ test('opening hours apply live in auto mode (16:00–20:50 Berlin), not in test'
  assert.equal(acceptingNow({statusMode:'closed'},false).ok,false);
  assert.equal(acceptingNow({statusMode:'auto'},false,at('2026-11-19T08:00:00Z')).ok,true);
 });
+
+test('Tagesnummern: je Tag ab #001, gleichzeitig eindeutig, ohne Lücke bei Wiederholung, überall gleich',async()=>{
+ const t=await staff(),heute=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+ const viele=await Promise.all(Array.from({length:12},(_,i)=>place({phone:'0211 77001'+String(i).padStart(2,'0')})));
+ assert.deepEqual(viele.map(r=>r.order.nr).sort((a,b)=>a-b),[1,2,3,4,5,6,7,8,9,10,11,12]);
+ const doppelt=order({statusToken:'w'.repeat(43)}),paar=await Promise.all([request(shop,{body:doppelt,ip:freshIp()}),request(shop,{body:doppelt,ip:freshIp()})]);
+ assert.equal(paar[0].order.id,paar[1].order.id);assert.equal(paar[0].order.nr,13);
+ assert.equal((await request(shop,{body:order({cart:[]}),ip:freshIp()})).status>=400,true);
+ const a=await place();assert.equal(a.order.nr,14,'keine Lücke');assert.equal(a.order.nrTag,heute);
+ const o=(await upd(t,a.order.id,0,{status:'accepted',eta:25,riskReviewed:true})).order,bon=ticketFor(o);
+ assert.equal(o.nr,14);assert.equal((await request(shop,{body:{action:'status',id:a.order.id,token:a.token}})).order.nr,14);
+ assert.ok(renderTicket(bon).toString('latin1').includes('#014'));assert.ok(!renderTicket(bon).toString('latin1').includes(a.order.id));
+ await db.query("UPDATE nebu_day_counters SET day=day-1");assert.equal((await place()).order.nr,1,'neuer Tag beginnt bei 1');
+ await db.query("UPDATE nebu_day_counters SET n=999 WHERE day=$1",[heute]);assert.equal((await place()).order.nr,1000);
+});
+test('Tagesnummer richtet sich nach Düsseldorfer Kalendertag, alte Bestellungen behalten die lange Nummer',async()=>{
+ const {berlinTag,kurzNr}=await import('../netlify/lib/orders.mjs');
+ assert.equal(berlinTag('2026-12-23T22:59:00Z'),'2026-12-23');assert.equal(berlinTag('2026-12-23T23:01:00Z'),'2026-12-24');assert.equal(berlinTag('2026-07-01T22:01:00Z'),'2026-07-02');
+ assert.equal(kurzNr({nr:7,id:'X'}),'#007');assert.equal(kurzNr({id:'TALT12345'}),'#TALT12345');
+});

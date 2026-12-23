@@ -3,6 +3,16 @@ import webpush from 'web-push';
 import {config,pool,sha256,logError} from './core.mjs';
 import {DELIVERY_ETA_CHOICES,clock,uhrzeit} from './delivery.mjs';
 
+// Kurze Tagesnummer für Kunde, Karte und Bon. Ältere Bestellungen ohne Tagesnummer zeigen weiter die lange Nummer.
+export const kurzNr=o=>'#'+(o.nr?String(o.nr).padStart(3,'0'):o.id);
+export const berlinTag=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'}); // JJJJ-MM-TT
+// Nur innerhalb der Bestell-Transaktion aufrufen: Die Zeilensperre vergibt jede Nummer genau einmal, ein Abbruch gibt sie zurück.
+export async function naechsteTagesnummer(db,jetzt){
+ const nrTag=berlinTag(jetzt);
+ const r=await db.query('INSERT INTO nebu_day_counters (day,n) VALUES ($1,1) ON CONFLICT (day) DO UPDATE SET n=nebu_day_counters.n+1 RETURNING n',[nrTag]);
+ return {nr:r.rows[0].n,nrTag};
+}
+
 export const FINAL_STATES=['picked_up','delivered','rejected','delivery_failed'];
 export const KITCHEN_STATES=['accepted','preparing'];
 // Selbstabholung: 10–90 Minuten in 5-Minuten-Schritten. Lieferzeiten stehen getrennt in delivery.mjs.

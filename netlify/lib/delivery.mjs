@@ -133,7 +133,7 @@ export function planAcceptance(lage,o){
 // Fahrerplan für NEBU Control.
 export function driverPlan(lage){
  const iso=t=>Number.isFinite(t)&&t!==null?new Date(t).toISOString():null,find=id=>lage.orders.find(o=>o.id===id);
- const stop=(o,ankunft)=>({id:o.id,kunde:o.customer,adresse:o.address,ankunft:iso(ankunft),zugesagtBis:o.deliveryDueAt||null,geschaetzt:driveTimes(o).geschaetzt});
+ const stop=(o,ankunft)=>({id:o.id,nr:o.nr,nrTag:o.nrTag,kunde:o.customer,adresse:o.address,ankunft:iso(ankunft),zugesagtBis:o.deliveryDueAt||null,geschaetzt:driveTimes(o).geschaetzt});
  const away=lage.touren.find(t=>t.status==='unterwegs'),wait=lage.touren.filter(t=>t.status==='wartet'),rules=rulesFor(lage.schalter);
  const frei=away?(away.rueckkehr>lage.jetzt?away.rueckkehr:lage.jetzt+rules.verspaetungPufferMin*MIN):lage.jetzt;
  return [...(away?[{id:away.id,status:'unterwegs',rueckkehr:iso(away.rueckkehr),ueberfaellig:away.rueckkehr<=lage.jetzt,stopps:away.offen.map(id=>stop(find(id),null))}]:[]),

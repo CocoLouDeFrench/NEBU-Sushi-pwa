@@ -58,16 +58,16 @@ export function renderTicket(t,{printedAt=new Date().toISOString(),reprint=false
  raw(ESC,0x74,19);     // Codepage PC858
  raw(ESC,0x32);        // Standard-Zeilenabstand
  align(1);size(2,2);bold(true);txt('NEBU · KÜCHE');nl();
- size(3,3);txt('#'+t.id);nl();
+ size(t.nr?4:3,t.nr?4:3);txt('#'+(t.nr?String(t.nr).padStart(3,'0'):t.id));nl();
  size(2,2);invert(true);txt(' '+(pickup?'ABHOLUNG':'LIEFERUNG')+' ');invert(false);nl();
  if(reprint){size(1,1);txt('*** ERNEUTER DRUCK ***');nl()}
  bold(false);size(1,1);nl();
  align(0);
  if(!pickup&&t.deliveryDueAt&&t.fertigAb){ // Lieferung: Küche muss vor der Abfahrt fertig sein, nicht erst zur Ankunft
-  size(2,2);bold(true);txt('Küche fertig '+clock(t.fertigAb)+' Uhr');nl();
+  size(2,3);bold(true);txt('Küche fertig '+clock(t.fertigAb)+' Uhr');nl();
   size(1,1);bold(false);txt('Beim Kunden bis '+clock(t.deliveryDueAt)+' Uhr'+(t.eta?' ('+t.eta+' Min. ab Annahme)':''));nl();
  }else if(t.deliveryDueAt){
-  size(2,2);bold(true);txt((pickup?'Abholung ':'Fertig ')+clock(t.deliveryDueAt)+' Uhr');nl();
+  size(2,3);bold(true);txt((pickup?'Abholung ':'Fertig ')+clock(t.deliveryDueAt)+' Uhr');nl();
   size(1,1);bold(false);txt('('+(t.eta?t.eta+' Min. ab Annahme':'')+(pickup?'':', Lieferzeit')+')');nl();
  }else{size(1,2);bold(true);txt('Zeit: '+(t.eta?t.eta+' Minuten':'nicht angegeben'));nl();bold(false)}
  size(1,1);

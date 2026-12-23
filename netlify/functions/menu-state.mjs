@@ -1,4 +1,5 @@
 import { getStore } from "@netlify/blobs";
+import {mitZugang} from '../lib/zugang.mjs';
 
 const DEFAULT_STATE = {
   prepTime: "ca. 35 Minuten",
@@ -6,7 +7,7 @@ const DEFAULT_STATE = {
   soldOut: []
 };
 
-export default async (req) => {
+export default mitZugang(async (req) => {
   // Disable this legacy admin endpoint only on the dedicated NEBU test site.
   if(Netlify.env.get('SITE_ID')==='ed3132b0-8acf-40ef-a45d-79c12597e622')return new Response('Not Found',{status:404});
 
@@ -64,7 +65,7 @@ export default async (req) => {
 
   return new Response("Method Not Allowed", { status: 405 });
 
-};
+});
 
 export const config = {
   path: "/api/menu-state"

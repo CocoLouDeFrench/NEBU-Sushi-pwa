@@ -6,12 +6,13 @@ import {checkAddress} from './delivery-check.mjs';
 import {json,readJson,clientIp,sha256,tx,pool,rateLimited,logError,config,getSetting} from '../lib/core.mjs';
 import {shopState,acceptingNow} from '../lib/shop-state.mjs';
 import {PAYMENTS,clock,deliverySituation,checkNewDelivery} from '../lib/delivery.mjs';
-import {validatePhone,phoneKey,addressKey,newOrderId,newCustomerToken,tokenHash,rowToOrder,customerView,sendPush,staffSubscriptions,envLabel,CUSTOMER_TOKEN_HOURS} from '../lib/orders.mjs';
+import {validatePhone,phoneKey,addressKey,newOrderId,kurzNr,naechsteTagesnummer,newCustomerToken,tokenHash,rowToOrder,customerView,sendPush,staffSubscriptions,envLabel,CUSTOMER_TOKEN_HOURS} from '../lib/orders.mjs';
+import {mitZugang} from '../lib/zugang.mjs';
 
 const ORDER_ID=/^[TN][A-Z0-9]{6,20}$/;
 const PROTECTED=['fee','total','subtotal','routeKm','minimum','eligible','paymentReceived','paymentMethod','status','riskFlag','delivery','deliveryQuote','acceptedAt','createdAt','updatedAt','id','version','kitchenPrint'];
 
-export default async req=>{
+export default mitZugang(async req=>{
  if(req.method!=='POST')return json({error:'Methode nicht erlaubt'},405);
  const {body,error}=await readJson(req);if(error)return error;
  try{
@@ -28,7 +29,7 @@ export default async req=>{
    default:return json({error:'Ungültige Aktion'},400);
   }
  }catch(e){logError('shop-api '+body.action,e);return json({error:'Die Bestellung konnte gerade nicht verarbeitet werden. Bitte erneut versuchen oder telefonisch bestellen.'},500)}
-};
+});
 
 // Ausverkauft = Liste aus NEBU Control ∪ Ausverkauft-Liste des Shop-Admins.
 async function disabledIds(state){
@@ -134,8 +135,8 @@ async function create(req,body){
    await db.query('SAVEPOINT ins');
    try{
     const r=await db.query("INSERT INTO nebu_orders (id,request_id,token_hash,token_expires_at,status,fulfillment,version,data,phone_key,address_key,created_at,updated_at) VALUES ($1,$2,$3,$4,'new',$5,0,$6,$7,$8,$9,$9) ON CONFLICT (request_id) DO NOTHING RETURNING *",
-     [newOrderId(),requestId,th,new Date(now.getTime()+CUSTOMER_TOKEN_HOURS*3600000),fulfillment,JSON.stringify(data),pk,ak,now]);
-    if(!r.rows[0])return {conflict:true};
+     [newOrderId(),requestId,th,new Date(now.getTime()+CUSTOMER_TOKEN_HOURS*3600000),fulfillment,JSON.stringify({...data,...await naechsteTagesnummer(db,now)}),pk,ak,now]);
+    if(!r.rows[0]){await db.query('ROLLBACK TO SAVEPOINT ins');return {conflict:true}} // Tagesnummer zurückgeben
     return {order:rowToOrder(r.rows[0])};
    }catch(e){
     // Bestellnummer zufällig doppelt (Primärschlüssel) → neue Nummer, sonst Fehler weitergeben.
@@ -150,7 +151,7 @@ async function create(req,body){
  let push='not-registered';
  try{
   const subs=await staffSubscriptions();
-  if(subs.length){const r=await sendPush(subs,{title:'NEBU – Neue '+envLabel()+'Bestellung '+o.id,body:o.total.toFixed(2).replace('.',',')+' € · '+(fulfillment==='pickup'?'Abholung':'Lieferung')+' · Jetzt annehmen oder ablehnen',url:config.controlPath,tag:'nebu-order-'+o.id});push=r.sent?'sent':'failed'}
+  if(subs.length){const r=await sendPush(subs,{title:'NEBU – Neue '+envLabel()+'Bestellung '+kurzNr(o),body:o.total.toFixed(2).replace('.',',')+' € · '+(fulfillment==='pickup'?'Abholung':'Lieferung')+' · Jetzt annehmen oder ablehnen',url:config.controlPath,tag:'nebu-order-'+o.id});push=r.sent?'sent':'failed'}
  }catch(e){logError('order push',e);push='failed'}
  return json({order:customerView(o),token,push},201);
 }

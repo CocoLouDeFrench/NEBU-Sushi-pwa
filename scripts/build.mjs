@@ -17,6 +17,12 @@ const offen=[...offeneAngaben(betreiber),...(ohne?['Allergene und Zusatzstoffe: 
 // Schutz: Live geht erst, wenn alle Pflichtangaben bestätigt sind. NEBU_ENTWURF=1 nur für lokale Prüfungen.
 if(ENV==='live'&&offen.length&&process.env.NEBU_ENTWURF!=='1'){console.error('Live-Build gestoppt. Noch offen (shop-addon/betreiber.json):\n- '+offen.join('\n- '));process.exit(1)}
 fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT);
+// Zugangsschutz: nur die Testseite. Ohne ausreichend langen Zugangscode bricht der Build auf Netlify ab, die alte Fassung bleibt stehen.
+const EDGE=path.join(ROOT,'dist-edge');fs.rmSync(EDGE,{recursive:true,force:true});fs.mkdirSync(EDGE);
+if(ENV==='test'){
+ if(process.env.NETLIFY==='true'&&(process.env.NEBU_TEST_ZUGANG||'').length<16){console.error('Test-Build gestoppt: NEBU_TEST_ZUGANG fehlt oder ist kürzer als 16 Zeichen.');process.exit(1)}
+ fs.writeFileSync(path.join(EDGE,'zugang.js'),"import {schranke} from '../netlify/lib/zugang.mjs';\nexport default req=>schranke(req);\nexport const config={path:'/*'};\n");
+}
 
 const ADDON='<script src="/allergene.js" defer></script><script src="/nebu-online.js" defer></script>';
 function shopHtml({imageBase=''}={}){

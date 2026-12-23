@@ -8,7 +8,7 @@ import path from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
 
-export const env={NEBU_ENV:'test',NEBU_SESSION_SECRET:'test-only-session-secret-0123456789abcdef',NEBU_OWNER_SETUP_CODE:'setup-code-0123456789',NEBU_PRINT_AGENT_TOKEN:'test-only-print-agent-token-abcdefghijklmnopqrstuvwxyz',NEBU_VAPID_PUBLIC:'pub',NEBU_VAPID_PRIVATE:'priv'};
+export const env={NEBU_ENV:'test',NEBU_SESSION_SECRET:'test-only-session-secret-0123456789abcdef',NEBU_OWNER_SETUP_CODE:'setup-code-0123456789',NEBU_PRINT_AGENT_TOKEN:'test-only-print-agent-token-abcdefghijklmnopqrstuvwxyz',NEBU_VAPID_PUBLIC:'pub',NEBU_VAPID_PRIVATE:'priv',NEBU_TEST_ZUGANG:'test-zugang-0123456789'};
 globalThis.Netlify={env:{get:k=>env[k]}};
 export const pushes=[];
 // Bisheriger Shop-Admin (Blob nebu-sushi-state): im Test steuerbar.
@@ -34,16 +34,17 @@ time.set('18:00');
 const migrations=path.join(path.dirname(new URL(import.meta.url).pathname),'../netlify/database/migrations');
 export async function migrate(){for(const f of fs.readdirSync(migrations).sort())await db.query(fs.readFileSync(path.join(migrations,f),'utf8'))}
 export async function reset(){
- await db.query('TRUNCATE nebu_audit, nebu_rate_limits, nebu_push_subscriptions, nebu_settings, nebu_staff_sessions, nebu_staff, nebu_orders CASCADE');
+ await db.query('TRUNCATE nebu_audit, nebu_rate_limits, nebu_push_subscriptions, nebu_settings, nebu_staff_sessions, nebu_staff, nebu_orders, nebu_day_counters CASCADE');
  time.set('18:00');delete env.NEBU_REAL_HOURS;
  pushes.length=0;shopAdmin.state={statusMode:'open',prepTime:'ca. 35 Minuten',soldOut:[]};
 }
 export async function shutdown(){await db.end();await ep.stop()}
 
-// HTTP-Helfer
+// HTTP-Helfer (mit gültigem Zugang zur Testseite; die Sperre selbst prüft tests/zugang.test.mjs)
+const {neuesCookie}=await import('../netlify/lib/zugang.mjs');const zugangsCookie=(await neuesCookie(env.NEBU_TEST_ZUGANG)).split(';')[0];
 let ipCounter=1;
 export const freshIp=()=>'10.0.'+Math.floor(ipCounter/250)+'.'+(ipCounter++%250);
 export function request(handler,{method='POST',body,token,ip='10.9.9.9',headers={}}={}){
- const h={'content-type':'application/json','x-nf-client-connection-ip':ip,...headers};if(token)h.authorization='Bearer '+token;
+ const h={'content-type':'application/json','x-nf-client-connection-ip':ip,cookie:zugangsCookie,...headers};if(token)h.authorization='Bearer '+token;
  return handler(new Request('https://nebu.test/',{method,headers:h,body:method==='GET'?undefined:JSON.stringify(body||{})})).then(async r=>({status:r.status,...(await r.json().catch(()=>({})))}));
 }

@@ -127,7 +127,7 @@ async function submit(){
   const r=await post(body);
   if(r.ok&&r.data.order&&r.data.token){
    clearAttempt();
-   try{localStorage.setItem(ORDER_KEY,JSON.stringify({id:r.data.order.id,token:r.data.token,at:Date.now()}))}catch{}
+   try{localStorage.setItem(ORDER_KEY,JSON.stringify({id:r.data.order.id,nr:r.data.order.nr,token:r.data.token,at:Date.now()}))}catch{}
    try{for(const k of Object.keys(cart))delete cart[k];if(typeof updateCartIndicators==='function')updateCartIndicators()}catch{}
    location.href='/bestellung.html';return;
   }
@@ -140,7 +140,7 @@ async function submit(){
 function activeOrderBanner(){
  let o=null;try{o=JSON.parse(localStorage.getItem(ORDER_KEY)||'null')}catch{}
  if(!o||!o.id||Date.now()-o.at>24*3600000)return;
- document.body.append(h('a',{href:'/bestellung.html',style:'position:fixed;left:12px;right:12px;bottom:12px;z-index:999;background:var(--gold);color:black;font-weight:800;text-align:center;padding:12px;border-radius:12px;text-decoration:none'},'Deine Bestellung #'+o.id+' – Status ansehen'));
+ document.body.append(h('a',{href:'/bestellung.html',style:'position:fixed;left:12px;right:12px;bottom:12px;z-index:999;background:var(--gold);color:black;font-weight:800;text-align:center;padding:12px;border-radius:12px;text-decoration:none'},'Deine Bestellung #'+(o.nr?String(o.nr).padStart(3,'0'):o.id)+' – Status ansehen'));
 }
 
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();

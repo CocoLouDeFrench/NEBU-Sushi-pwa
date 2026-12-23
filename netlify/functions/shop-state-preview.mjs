@@ -1,6 +1,7 @@
 import {requireStaff} from '../lib/auth.mjs';
+import {mitZugang} from '../lib/zugang.mjs';
 // Read-only preview of the public NEBU shop settings. Never writes to production.
-export default async function handler(req) {
+async function handler(req) {
   if (req.method !== 'GET') return Response.json({error:'Methode nicht erlaubt'},{status:405});
   const auth=await requireStaff(req);
   if (auth.error) return auth.error;
@@ -16,3 +17,4 @@ export default async function handler(req) {
     return Response.json({error:'Shop-Einstellungen derzeit nicht erreichbar'},{status:502,headers:{'cache-control':'no-store'}});
   }
 }
+export default mitZugang(handler);
