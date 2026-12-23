@@ -35,3 +35,12 @@ Neue Bestellungen ohne Rückfahrzeit werden weiterhin abgelehnt. Es ist keine Da
 
     npm i --no-save embedded-postgres pg jsdom@24
     node --experimental-test-module-mocks --test tests/*.test.mjs
+
+## Abgleich mit dem Originalpaket
+
+Offen: Das Originalpaket R2.2 lag beim Einbau nicht vor. Die Regeln stammen aus der NEBU Liefervorschau vom 23.12.2026 und stimmen mit ihr überein.
+Sobald das Original vorliegt:
+
+    node tests/abgleich-r2-2.mjs <Originaldatei .mjs, .js oder .html>
+
+Verglichen werden Grundwerte, Texte und 4000 Beispielfälle. Die Anbindung in `delivery.mjs` (Altbestellungen, Gebühren, Touren) ist darin nicht enthalten und wird getrennt geprüft.
