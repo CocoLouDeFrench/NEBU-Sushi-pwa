@@ -646,6 +646,26 @@ button{
   resize:vertical;
 }
 
+.allergy-note{
+  margin:4px 0 0;
+  padding:12px 14px;
+  border:1px solid var(--gold);
+  border-left-width:5px;
+  border-radius:10px;
+  background:#241f0c;
+  color:white;
+  font-size:15px;
+  line-height:1.45;
+}
+
+.allergy-note a{
+  padding:12px 6px;
+  margin:0 -6px;
+  color:var(--gold);
+  font-weight:700;
+  white-space:nowrap;
+}
+
 .pickup-mode-toggle{
   display:flex;
   gap:10px;
@@ -851,7 +871,7 @@ button{
 
       <img
         id="headerLogo"
-        src="nebu-logo.png"
+        src="nebu-logo-web.png"
         alt="NEBU Sushi Logo"
         onclick="handleLogoTap()"
       >
@@ -951,7 +971,7 @@ button{
 
   <img
     class="hero-logo"
-    src="nebu-logo.png"
+    src="nebu-logo-web.png"
     alt="NEBU Sushi"
   >
 
@@ -2857,9 +2877,15 @@ function renderCart(){
         style="${defaultPickupMode === "later" ? "" : "display:none;"}"
       >
 
+      <p class="allergy-note" id="allergyNote">
+        Bei Allergien oder Unverträglichkeiten kontaktiere uns bitte vor der Bestellung telefonisch unter <a href="tel:+4915730642210">0157 30642210</a>.
+        Bitte hier keine Gesundheitsdaten eingeben.
+      </p>
+
       <textarea
         id="orderNote"
         placeholder="Anmerkung zur Bestellung"
+        aria-describedby="allergyNote"
       ></textarea>
 
       <button

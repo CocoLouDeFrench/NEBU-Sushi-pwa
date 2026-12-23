@@ -28,7 +28,7 @@ const ADDON='<script src="/allergene.js" defer></script><script src="/nebu-onlin
 function shopHtml({imageBase=''}={}){
  let html=fs.readFileSync(r('index.html'),'utf8');
  if(!html.includes('</body>'))throw Error('index.html ohne </body>');
- if(imageBase)html=html.replace(/(["'(])images\//g,'$1'+imageBase+'images/').replace(/(["'(])nebu-logo\.png/g,'$1'+imageBase+'nebu-logo.png');
+ if(imageBase)html=html.replace(/(["'(])images\//g,'$1'+imageBase+'images/');
  return html.replace('</body>',()=>fusszeile(betreiber)+'\n'+ADDON+'\n</body>');
 }
 const CSP_BASE="default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests";
@@ -52,7 +52,7 @@ const headers=(img)=>`/*
 write('impressum.html',impressum(betreiber));write('datenschutz.html',datenschutz(betreiber));write('allergene.html',allergeneSeite(betreiber,allergene));write('allergene.js',allergeneScript(allergene));
 if(ENV==='live'){
  write('index.html',shopHtml());
- for(const f of ['images','nebu-logo.png','robots.txt','sitemap.xml'])copy(f,f);
+ for(const f of ['images','nebu-logo.png','nebu-logo-web.png','robots.txt','sitemap.xml'])copy(f,f); // nebu-logo.png bleibt für fremde Verweise erreichbar
  copy('shop-addon/nebu-online.js','nebu-online.js');copy('shop-addon/bestellung.html','bestellung.html');
  copy('push-test/shop-product-map.json','shop-product-map.json');
  for(const f of ['index.html','manifest.webmanifest','sw.js','icon.svg','icon-180.png','icon-192.png','icon-512.png'])copy('push-test/'+f,'control/'+f);
@@ -64,7 +64,7 @@ if(ENV==='live'){
  write('_headers',headers("'self' data:"));
 }else{
  for(const f of fs.readdirSync(r('push-test')))if(f!=='_headers')copy('push-test/'+f,f);
- write('shop.html',shopHtml({imageBase:'https://shop.nebusushi.com/'}));
+ write('shop.html',shopHtml({imageBase:'https://shop.nebusushi.com/'}));copy('nebu-logo-web.png','nebu-logo-web.png');
  copy('shop-addon/nebu-online.js','nebu-online.js');copy('shop-addon/bestellung.html','bestellung.html');
  write('_headers',headers("'self' data: https://shop.nebusushi.com")+'/*\n  X-Robots-Tag: noindex, nofollow\n');
 }

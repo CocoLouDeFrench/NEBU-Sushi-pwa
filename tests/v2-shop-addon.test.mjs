@@ -60,6 +60,12 @@ test('Notfall: zurück auf WhatsApp ohne Neuladen, Warenkorb und Eingaben bleibe
   t.d.querySelector('.add-button').click();t.w.renderCart();assert.ok(t.d.querySelector('#cartContent .whatsapp-button'),'Bestellen per WhatsApp geht weiter');
  }
 });
+test('Hinweis zu Allergien steht über dem Feld Sonderwünsche, in beiden Bestellwegen und auf der Kundentestseite',{skip},async()=>{
+ const satz='Bei Allergien oder Unverträglichkeiten kontaktiere uns bitte vor der Bestellung telefonisch unter 0157 30642210. Bitte hier keine Gesundheitsdaten eingeben.';
+ const pruefe=(feld,wo)=>{const p=feld.ownerDocument.getElementById(feld.getAttribute('aria-describedby'));assert.equal(p.textContent.replace(/\s+/g,' ').trim(),satz,wo);assert.equal(p.querySelector('a').getAttribute('href'),'tel:+4915730642210',wo);assert.ok(p.compareDocumentPosition(feld)&4,wo+': steht vor dem Feld')};
+ for(const orderingMode of ['online','whatsapp']){const t=await boot({config:{orderingMode,accepting:orderingMode==='online',disabled:[]}});addFirst(t);t.w.openCart();pruefe(t.d.querySelector('#orderNote'),orderingMode);assert.equal(t.d.querySelectorAll('#allergyNote').length,1)}
+ pruefe(new JSDOM(fs.readFileSync(path.join(ROOT,'push-test/customer.html'),'utf8')).window.document.getElementById('notes'),'Kundentestseite');
+});
 test('shop opened before opening time unlocks without reload, input is kept',{skip},async()=>{
  const config={orderingMode:'online',accepting:false,reason:'Noch zu',prepTime:'ca. 35 Minuten',disabled:[]},t=await boot({config});
  addFirst(t);assert.equal(t.d.querySelector('#nebuSubmit').disabled,true);t.d.querySelector('#customerName').value='Anna';

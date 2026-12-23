@@ -60,6 +60,12 @@ test('owner signs in with PIN only; staff name is remembered on the device',{ski
  t.d.getElementById('sessionButton').click();await t.flush();t.d.getElementById('sessionButton').click();
  assert.equal(t.d.getElementById('loginNameRow').hidden,false);assert.equal(t.d.getElementById('loginName').value,'Mia');
 });
+test('Anmeldefenster: der Cursor springt nicht aus dem Namensfeld ins PIN-Feld',{skip},async()=>{
+ const t=boot(),spaet=[];t.w.setTimeout=fn=>{spaet.push(fn);return 0};const lauf=()=>spaet.splice(0).forEach(f=>f());
+ t.d.getElementById('sessionButton').click();lauf();assert.equal(t.d.activeElement.id,'loginKey','ohne Eingabe: PIN-Feld');
+ t.d.getElementById('loginClose').click();t.d.activeElement.blur();
+ t.d.getElementById('sessionButton').click();t.d.getElementById('useStaffName').click();lauf();assert.equal(t.d.activeElement.id,'loginName');
+});
 test('wrong code shows error, no session',{skip},async()=>{
  const t=boot();t.d.getElementById('sessionButton').click();await t.login('falsch');
  assert.equal(t.d.getElementById('loginError').hidden,false);assert.match(txt(t.d,'loginError'),/Name oder PIN falsch/);assert.match(txt(t.d,'sessionInfo'),/Nicht angemeldet/);
