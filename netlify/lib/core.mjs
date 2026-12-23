@@ -77,6 +77,7 @@ export const DEFAULT_SETTINGS={
  retention:{enabled:false,personalDataDays:30},
  disabledProducts:[],
  lieferschalter:{lieferung:true,abholung:true,fahrer:true,sammelfahrten:true},
+ fahrzeitAufschlag:{hin:0,rueck:0}, // Minuten für Verkehr und Parken; der Inhaber stellt sie in NEBU Control ein
  fahrerZurueck:null
 };
 export async function getSetting(key,db=pool()){

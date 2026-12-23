@@ -8,6 +8,7 @@ const ORDER_KEY='nebu-order',PENDING_KEY='nebu-pending';
 let cfg=null,idMap=null,busy=false;
 const form={fulfillment:'pickup',payment:'bar',email:'',address:'',bell:'',floor:''};
 const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props)){if(k==='on')for(const [ev,fn] of Object.entries(v))e.addEventListener(ev,fn);else if(k==='style')e.setAttribute('style',v);else if(k in e)e[k]=v;else e.setAttribute(k,v)}for(const c of kids.flat())if(c!=null)e.append(c instanceof Node?c:document.createTextNode(String(c)));return e};
+const PHONE='0157 30642210';
 const euroFmt=n=>Number(n).toFixed(2).replace('.',',')+' €';
 async function post(body){const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});let d={};try{d=await r.json()}catch{}return {ok:r.ok,status:r.status,data:d}}
 
@@ -34,6 +35,7 @@ async function init(){
  const original=window.renderCart;
  window.renderCart=function(){remember();const out=original.apply(this,arguments);try{transform();restore()}catch(e){console.warn('NEBU online',e&&e.message)}return out};
  if(cfg.pickup===false&&cfg.delivery!==false)form.fulfillment='delivery';
+ const intro=document.querySelector('.hero p');if(intro&&cfg.delivery!==false)intro.textContent=cfg.pickup===false?'Frisch zubereitet und bequem nach Hause geliefert.':'Frisch zubereitet zur Abholung oder Lieferung.';
  activeOrderBanner();
  try{window.renderCart()}catch{}
  // Öffnung, Schalter und Zubereitungszeit können sich ändern, während die Seite offen ist.
@@ -80,7 +82,7 @@ function transform(){
  const closed=closedNow();
  const button=h('button',{type:'button',className:'whatsapp-button',id:'nebuSubmit',style:'background:var(--gold);color:black'+(closed?';opacity:.45':''),disabled:closed,on:{click:submit}},'Zahlungspflichtig bestellen');
  const info=h('div',{className:'cart-notice'},
-  (form.fulfillment==='delivery'?'Bezahlung: '+(form.payment==='bar'?'bar':'per PayPal-QR')+' beim Fahrer.':'Bezahlung: bar bei Abholung.')+' Deine Abhol- bzw. Lieferzeit bestätigen wir direkt nach Annahme'+(cfg.prepTime?' (Zubereitung aktuell '+cfg.prepTime+')':'')+'. Den Status siehst du nach dem Absenden.');
+  (form.fulfillment==='delivery'?'Bezahlung: '+(form.payment==='bar'?'bar':'per PayPal-QR')+' beim Fahrer.':'Bezahlung: bar bei Abholung.')+' Deine Abhol- bzw. Lieferzeit bestätigen wir direkt nach Annahme'+(cfg.prepTime?' (Zubereitung aktuell '+cfg.prepTime+')':'')+'. Den Status siehst du nach dem Absenden. Preise inkl. MwSt. ',h('a',{href:'/datenschutz.html',style:'color:var(--gold)'},'Datenschutz'),' · Fragen? ',h('a',{href:'tel:+4915730642210',style:'color:var(--gold)'},PHONE));
  const anchor=phone||box.firstChild;
  anchor.after(toggle,delivery,email);
  if(note)note.after(honeypot);else box.append(honeypot);

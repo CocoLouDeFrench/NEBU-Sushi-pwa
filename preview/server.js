@@ -73,7 +73,7 @@ export const reset=()=>serial(async()=>{
  await api('staff-admin',{action:'bootstrap',setupCode:env.NEBU_OWNER_SETUP_CODE,...LOGINS.owner});
  const s=await api('staff-login',{action:'login',codeOnly:true,pin:LOGINS.owner.pin,device:'Testbereich'});
  await api('staff-admin',{action:'create',...LOGINS.staff,role:'staff'},s.token);
- await tx(db=>setSetting(db,'orderingMode','online','Testbereich'));
+ await tx(async db=>{await setSetting(db,'orderingMode','online','Testbereich');await setSetting(db,'fahrzeitAufschlag',{hin:3,rueck:3},'Testbereich')}); // 3 + 3 Min.: vom Inhaber für die Vorschau freigegeben
  try{await place()}catch{} // vor Öffnung oder nach der letzten Ankunft bleibt die Liste leer
  listener((await query("SELECT count(*)::int AS n FROM nebu_orders WHERE status='new'")).rows[0].n);
  ownerSession={r:s.refreshToken,s:Date.parse(s.sessionEndsAt),n:LOGINS.owner.name,o:'owner'};

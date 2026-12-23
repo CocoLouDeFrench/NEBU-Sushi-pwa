@@ -25,11 +25,13 @@ Stand: 2026-11-19. Ziel: Kunden bestellen auf shop.nebusushi.com, das Team nimmt
 - Automatischer Abgleich: alle 76 Shop-Artikel und Preise stimmen mit dem Server-Katalog überein (Test schlägt fehl, falls im Shop ein Preis geändert wird, ohne den Katalog anzupassen).
 
 ## Pflichtpunkte vor der Freischaltung (deine Entscheidung / Zuarbeit)
-1. **Impressum und Datenschutzerklärung** auf shop.nebusushi.com (fehlen derzeit komplett). Datenschutz muss Online-Bestellung, Hosting (Netlify), Push-Benachrichtigungen und bei Lieferung die Adressprüfung über OpenStreetMap/OSRM nennen. Texte von dir bzw. Rechtsberatung; ich baue sie ein.
+1. **Impressum, Datenschutz, Kontakt:** Seiten und Fußzeile sind eingebaut, der bisherige Shop enthielt selbst keine Texte. Alle Angaben stehen in `shop-addon/betreiber.json`. Offene Angaben erscheinen gelb markiert, und der Live-Build bricht ab, solange nicht jede Angabe auf `ok` steht. Den Datenschutztext vor dem Start rechtlich prüfen lassen.
 2. **Löschfrist** festlegen (ggf. Steuerberater) und in NEBU Control einschalten.
 3. **AVV mit Netlify** prüfen/abschließen.
 4. **Adressprüfung für Lieferung:** nutzt die öffentlichen Dienste OpenStreetMap-Nominatim und OSRM-Demo-Server. Für geringe Mengen geeignet, aber ohne Verfügbarkeitszusage. Alternative später: eigener Kartendienst-Schlüssel.
-5. Live-Werte in Netlify eintragen, Datenbank im Live-Projekt aktivieren (Anleitung unten).
+5. **Zeitaufschlag für Fahrten** in NEBU Control → 👥 → „Lieferung: Zeitaufschlag“ einstellen. Voreinstellung im Betrieb: 0 Minuten. In der privaten Vorschau gelten 3 Minuten hin und 3 zurück.
+6. **Allergene und Zusatzstoffe** je Gericht ergänzen. Im Shop stehen bisher keine.
+7. Live-Werte in Netlify eintragen, Datenbank im Live-Projekt aktivieren (Anleitung unten).
 
 ## Live-Konfiguration (getrennt von Test)
 Im Live-Netlify-Projekt (shop.nebusushi.com) eigene Werte – **nie** die Testwerte wiederverwenden:
@@ -47,7 +49,7 @@ Datenbank: Netlify Database im Live-Projekt aktivieren (eigene Datenbank, Migrat
 **Testprojekt:** zusätzlich `NEBU_OWNER_SETUP_CODE` setzen, damit nach dem nächsten Test-Deploy der Inhaber-Zugang angelegt werden kann (alter gemeinsamer Code gilt nicht mehr).
 
 ## Rückweg (Rollback)
-**Rückgabepunkt Live:** Netlify-Deploy `6af9b256cad436e00f8141c8` (Stand `main` cd94f2b, geprüft am 19.11.2026 – noch das aktuelle Live-Deploy). Release-Kandidat: Branch `release/nebu-bestellsystem`.
+**Rückgabepunkt Live:** Netlify-Deploy `6af9b256cad436e00f8141c8` (Stand `main` cd94f2b, geprüft am 19.11.2026 – noch das aktuelle Live-Deploy). Release-Kandidat: Branch `release/nebu-bestellsystem`. Seitdem kam auf `main` der Stand a3bea3a (Winterpause-Hinweis) dazu: Rückgabepunkt vor der Umstellung neu bestimmen.
 
 1. Sofort: NEBU Control → 👥 → „Auf WhatsApp zurückschalten“ (Shop bestellt wieder per WhatsApp, kein Deploy nötig).
 2. Vollständig: in Netlify das vorherige Live-Deploy wieder veröffentlichen („Publish deploy“) – Rollback-Punkt = aktuelles Live-Deploy vor der Umstellung.

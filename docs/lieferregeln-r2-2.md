@@ -80,3 +80,9 @@ Die Tests stehen in `tests/lieferregeln.test.mjs` („codex 1“ bis „codex 5�
 - Für den Betrieb verlangt `pruefeAdressbestand()` eine ausdrückliche Freigabe, ein aktuelles Datum und zu jeder Adresse den Stadtteil. Der Planungsstand erfüllt das nicht.
 - Die Zeiten sind reine Modellwerte (1–7 Min. Hinfahrt), ohne Verkehr und Parkplatzsuche.
 - Quellen: © OpenStreetMap-Mitwirkende (ODbL), Geobasis NRW, Landeshauptstadt Düsseldorf. Vor einer Veröffentlichung sind die ODbL-Pflichten zu prüfen.
+
+## Zeitaufschlag (23.12.2026)
+
+- Einstellung `fahrzeitAufschlag` mit `hin` und `rueck`, je 0 bis 30 ganze Minuten. Nur Inhaber dürfen sie ändern, jede Änderung steht im Protokoll.
+- Der Aufschlag kommt zu jeder berechneten Fahrzeit dazu. Fehlt die Fahrzeit bei Altbestellungen, bleibt es bei der Schätzung ohne Aufschlag.
+- Bestellungen speichern die reine Fahrzeit. Eine Änderung wirkt deshalb sofort auf Fahrerplan und neue Bestellungen, bereits zugesagte Uhrzeiten bleiben gleich.

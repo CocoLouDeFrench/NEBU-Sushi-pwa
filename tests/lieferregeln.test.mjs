@@ -150,6 +150,22 @@ test('overdue driver: shop and acceptance refuse with a clear hint, closing the 
  }finally{clock.now=real}
 });
 
+test('owner surcharge: set separately for out and back, applies to quotes, plan and overdue check',async()=>{
+ const t=await token(),set=v=>request(admin,{token:t,body:{action:'settings',set:{fahrzeitAufschlag:v}}}),q=()=>request(shop,{body:{action:'quote',address:'Teststraße 1, 40479',cart:[{id:ITEM,qty:4}]},ip:freshIp()});
+ assert.deepEqual((await request(admin,{token:t,body:{action:'settings'}})).fahrzeitAufschlag,{hin:0,rueck:0},'ohne Einstellung kein Aufschlag');
+ for(const v of [{hin:-1,rueck:3},{hin:3},{hin:3,rueck:31},{hin:1.5,rueck:3},{hin:'3',rueck:3},{hin:3,rueck:3,x:1},null,[3,3]])assert.equal((await set(v)).status,422,JSON.stringify(v));
+ const vor=Date.parse((await q()).arrival),a=await place();assert.equal((await upd(t,a.id,{status:'accepted',eta:60})).status,200);
+ const plan=async()=>{const p=(await list(t)).lieferung.plan[0];return [Date.parse(p.abfahrt||0),Date.parse(p.stopps[0].ankunft||0),Date.parse(p.rueckkehr)]},x=await plan(),zusage=(await list(t)).orders[0].deliveryDueAt;
+ assert.deepEqual((await set({hin:3,rueck:5})).fahrzeitAufschlag,{hin:3,rueck:5});const y=await plan(),min=n=>Math.round(n/MIN);
+ assert.deepEqual([min(y[1]-x[1]),min(y[2]-x[2])],[3,8],'Ankunft +3, Rückkehr +3+5');assert.equal((await list(t)).orders[0].deliveryDueAt,zusage,'Zusage bleibt');
+ for(const status of ['preparing','ready','enroute'])await upd(t,a.id,{status});const w=(await list(t)).lieferung.plan[0];await set({hin:0,rueck:0});assert.equal(min(Date.parse(w.rueckkehr)-Date.parse((await list(t)).lieferung.plan[0].rueckkehr)),8);
+ await upd(t,a.id,{paymentReceived:true});await upd(t,a.id,{status:'delivered'});await post(t,{action:'driver-back'});await set({hin:3,rueck:3});
+ assert.equal(min(Date.parse((await q()).arrival)-vor),3);
+ assert.deepEqual(driveTimes({routeKm:1},{hin:3,rueck:3}),{fahrzeitMin:5,rueckfahrtMin:5,geschaetzt:true},'Schätzung ohne Aufschlag');
+ const mia=await request(admin,{token:t,body:{action:'create',name:'Mia',role:'staff',pin:'736251'}});assert.ok(mia.status===200||mia.status===201);
+ const m=(await request(login,{body:{action:'login',name:'Mia',pin:'736251'},ip:freshIp()})).token;assert.equal((await request(admin,{token:m,body:{action:'settings',set:{fahrzeitAufschlag:{hin:9,rueck:9}}}})).status,403,'nur Inhaber');
+});
+
 test('stored legacy orders: new orders and acceptance keep working, plan marks the estimate',async()=>{
  const t=await token(),legacy=await place(),waiting=await place();
  await db.query("UPDATE nebu_orders SET status='accepted', data=(data - 'strecke' - 'routeKm') || $2::jsonb WHERE id=$1",[legacy.id,JSON.stringify({eta:45,acceptedAt:new Date(clock.now()).toISOString(),deliveryDueAt:new Date(clock.now()+45*MIN).toISOString()})]);

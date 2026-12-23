@@ -7,7 +7,7 @@ import {execFileSync} from 'node:child_process';
 let JSDOM;try{({JSDOM}=await import('jsdom'))}catch{}
 const skip=!JSDOM&&'jsdom fehlt';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
-const build=env=>execFileSync(process.execPath,[path.join(ROOT,'scripts/build.mjs')],{env:{...process.env,NEBU_ENV:env},encoding:'utf8'});
+const build=(env,extra={})=>execFileSync(process.execPath,[path.join(ROOT,'scripts/build.mjs')],{env:{...process.env,NEBU_ENV:env,NEBU_ENTWURF:'1',...extra},encoding:'utf8'});
 
 async function boot({config,createResponse,configFails=false,quote={eligible:true,fee:2,minimum:0,km:1,arrival:'2026-12-23T17:42:00Z'},dropFirst=false}){
  build('test');
@@ -54,6 +54,14 @@ test('shop opened before opening time unlocks without reload, input is kept',{sk
  t.d.querySelector('#orderNote').value='ohne Wasabi';addFirst(t,1);t.w.openCart();
  assert.equal(t.d.querySelector('#orderNote').value,'ohne Wasabi');assert.equal(t.d.querySelector('#customerName').value,'Anna');
  t.d.querySelector('#orderNote').value='';t.w.renderCart();assert.equal(t.d.querySelector('#orderNote').value,'','gelöscht bleibt gelöscht');
+});
+
+test('legal pages: linked from shop and status page, gaps are marked, live build stops while anything is open',()=>{
+ build('test');const read=f=>fs.readFileSync(path.join(ROOT,'dist',f),'utf8');
+ for(const f of ['shop.html','bestellung.html'])for(const l of ['/impressum.html','/datenschutz.html','tel:+4915730642210'])assert.ok(read(f).includes('href="'+l+'"'),f+' '+l);
+ const felder=JSON.parse(fs.readFileSync(path.join(ROOT,'shop-addon/betreiber.json'),'utf8')).felder,offen=Object.values(felder).some(x=>x.status!=='ok');
+ assert.equal(/<mark>/.test(read('impressum.html')+read('datenschutz.html')),offen);
+ if(offen)assert.throws(()=>build('live',{NEBU_ENTWURF:''}),/Live-Build gestoppt/);else assert.doesNotThrow(()=>build('live',{NEBU_ENTWURF:''}));
 });
 
 test('live build: NEBU Control shows no test wording, status page links the shop WhatsApp number',{skip},()=>{

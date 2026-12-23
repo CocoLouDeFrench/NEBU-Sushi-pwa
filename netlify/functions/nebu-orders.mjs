@@ -18,7 +18,7 @@ export default async req=>{
    const lage=await deliverySituation(pool());
    const orders=r.rows.map(rowToOrder).map(staffView);
    for(const o of orders)if(o.status==='new'&&o.fulfillment==='delivery')o.etaVorschlag=suggestEta(lage,o);
-   return json({orders,abholung:{auswahl:PICKUP_ETA_CHOICES,vorauswahl:pickupPreset(lage.prepMin),aktuell:lage.prepBekannt},lieferung:{schalter:lage.schalter,plan:driverPlan(lage)},printAgent:await getSetting('printAgent').catch(()=>null)||null,me:auth.staff,environment:config.environment});
+   return json({orders,abholung:{auswahl:PICKUP_ETA_CHOICES,vorauswahl:pickupPreset(lage.prepMin),aktuell:lage.prepBekannt},lieferung:{schalter:lage.schalter,aufschlag:lage.aufschlag,plan:driverPlan(lage)},printAgent:await getSetting('printAgent').catch(()=>null)||null,me:auth.staff,environment:config.environment});
   }
   const {body,error}=await readJson(req);if(error)return error;
   if(body.action==='inventory-update'){

@@ -25,18 +25,22 @@ export function prepMinutes(text){
 // Altbestellungen (vor R2.2) kennen keine Rückfahrzeit, oft auch keine Fahrzeit. Ohne Wert wäre der Fahrer danach
 // nicht planbar und jede weitere Lieferung gesperrt; mit 0 Minuten kämen zu frühe Zusagen heraus.
 // Deshalb vorsichtig schätzen (12 km/h, ohne Strecke 3 km) und als geschätzt kennzeichnen.
-export function driveTimes(o){
+// Der Aufschlag des Inhabers gilt für berechnete Fahrzeiten, nicht zusätzlich für die ohnehin großzügige Schätzung.
+export const OHNE_AUFSCHLAG={hin:0,rueck:0};
+export function driveTimes(o,auf=OHNE_AUFSCHLAG){
  const s=o.strecke||{},guess=Math.ceil((positive(o.routeKm)?o.routeKm:3)/12*60);
- const known=n=>positive(n)&&n>=1,fahrzeitMin=known(s.fahrzeitMin)?s.fahrzeitMin:guess;
- return {fahrzeitMin,rueckfahrtMin:known(s.rueckfahrtMin)?s.rueckfahrtMin:Math.max(fahrzeitMin,guess),geschaetzt:!known(s.fahrzeitMin)||!known(s.rueckfahrtMin)};
+ const known=n=>positive(n)&&n>=1,fahrzeitMin=known(s.fahrzeitMin)?s.fahrzeitMin+auf.hin:guess;
+ return {fahrzeitMin,rueckfahrtMin:known(s.rueckfahrtMin)?s.rueckfahrtMin+auf.rueck:Math.max(fahrzeitMin,guess),geschaetzt:!known(s.fahrzeitMin)||!known(s.rueckfahrtMin)};
 }
 
+const fahrzeiten=driveTimes;
 const tourId=o=>o.tour?.id||'alt-'+o.id;
 const tourNr=o=>o.tour?.nr??ms(o.acceptedAt)??ms(o.createdAt)??0;
 const byPos=(a,b)=>(a.tour?.pos??0)-(b.tour?.pos??0);
 
 // Bestellungen → Touren im Format der Lieferregeln. Ein Fahrer; was unterwegs ist, zählt als eine Tour.
-export function toursFromOrders(orders,{jetzt,prepMin,backAt=null}){
+export function toursFromOrders(orders,{jetzt,prepMin,backAt=null,aufschlag=OHNE_AUFSCHLAG}){
+ const driveTimes=o=>fahrzeiten(o,aufschlag);
  const groups=new Map(),away=new Map();
  for(const o of orders){
   if(o.fulfillment==='pickup')continue;
@@ -76,9 +80,9 @@ export async function deliverySituation(db,{lock=false}={}){
  if(lock)await db.query('SELECT pg_advisory_xact_lock(722022)');
  const rows=(await db.query("SELECT * FROM nebu_orders WHERE fulfillment='delivery' AND status IN ('accepted','preparing','ready','enroute','delivered','delivery_failed') AND created_at > now() - interval '18 hours' ORDER BY created_at")).rows;
  const orders=rows.map(r=>({...r.data,id:r.id,status:r.status,fulfillment:r.fulfillment,createdAt:new Date(r.created_at).toISOString(),updatedAt:new Date(r.updated_at).toISOString()}));
- const [schalter,back,state]=[await getSetting('lieferschalter',db),await getSetting('fahrerZurueck',db),await shopState()];
+ const [aufschlag,schalter,back,state]=[await getSetting('fahrzeitAufschlag',db),await getSetting('lieferschalter',db),await getSetting('fahrerZurueck',db),await shopState()];
  const jetzt=clock.now(),prepMin=prepMinutes(state.prepTime);
- return {jetzt,prepMin,prepBekannt:!state.unavailable,schalter,orders,touren:toursFromOrders(orders,{jetzt,prepMin,backAt:ms(back)})};
+ return {jetzt,prepMin,prepBekannt:!state.unavailable,schalter,aufschlag,orders,touren:toursFromOrders(orders,{jetzt,prepMin,aufschlag,backAt:ms(back)})};
 }
 
 function check(lage,{id='neu',warenwertCent,zahlart,adresse,strecke,zugesagtBis,rules}){
@@ -89,14 +93,14 @@ function check(lage,{id='neu',warenwertCent,zahlart,adresse,strecke,zugesagtBis,
 export function checkNewDelivery(lage,{quote,warenwertCent,payment}){
  const r=check(lage,{warenwertCent,zahlart:payment,rules:rulesFor(lage.schalter,quote),
   adresse:{geprueft:true,strasse:quote.strasse,stadtteil:quote.stadtteil},
-  strecke:{art:'strasse',meter:quote.meter,fahrzeitMin:quote.fahrzeitMin,rueckfahrtMin:quote.rueckfahrtMin}});
+  strecke:{art:'strasse',meter:quote.meter,...(({fahrzeitMin,rueckfahrtMin})=>({fahrzeitMin:fahrzeitMin+lage.aufschlag.hin,rueckfahrtMin:rueckfahrtMin+lage.aufschlag.rueck}))(quote)}});
  if(r.ok&&r.ankunft-lage.jetzt>DELIVERY_ETA_CHOICES.at(-1)*MIN)return {ok:false,code:'AUSGELASTET',text:'Gerade sind zu viele Lieferungen offen.',abholungAnbieten:lage.schalter.abholung===true};
  return r;
 }
 
 // Bei der Annahme: Adresse und Mindestwert wurden beim Absenden geprüft, jetzt zählen Fahrer, Touren und Zusage.
 export function checkAcceptance(lage,o,zugesagtBis){
- const t=driveTimes(o),s=o.strecke||{};
+ const t=driveTimes(o,lage.aufschlag),s=o.strecke||{};
  return check(lage,{id:o.id,warenwertCent:Math.round(Number(o.subtotal??o.total)*100),zahlart:o.paymentMethod==='paypal_qr'?'paypal_qr':'bar',zugesagtBis,rules:rulesFor(lage.schalter,{fee:Number(o.fee)||0}),
   adresse:{geprueft:true,strasse:s.strasse||String(o.address||'').split(',')[0],stadtteil:s.stadtteil||'nicht gespeichert'},
   strecke:{art:'strasse',meter:positive(s.meter)?s.meter:Math.min(3000,Math.round((positive(o.routeKm)?o.routeKm:3)*1000)),fahrzeitMin:t.fahrzeitMin,rueckfahrtMin:t.rueckfahrtMin}});
