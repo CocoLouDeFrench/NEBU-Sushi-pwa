@@ -155,6 +155,17 @@ test('delivery orders: address check, delivery fee, invalid area offers pickup',
  assert.equal(ok.order.fee,2.5);
 });
 
+test('Pfand: eigene Zeile, im Endbetrag, nicht im Mindestbestellwert, nicht vom Kunden setzbar',async()=>{
+ const cola=[{id:'p075',qty:2}];assert.equal((await request(shop,{body:order({cart:cola,pfand:0}),ip:freshIp()})).status,422);
+ assert.deepEqual((await request(shop,{body:{action:'config'}})).pfand,{p075:0.15,p076:0.15});
+ const ab=(await place({cart:cola})).order;assert.deepEqual([ab.subtotal,ab.pfand,ab.fee,ab.total],[7.6,0.3,0,7.9]);
+ const li=(await place({cart:[{id:'p075',qty:4}],fulfillment:'delivery',address:'Teststraße 1, 40479'})).order;assert.deepEqual([li.subtotal,li.pfand,li.fee,li.total],[15.2,0.6,2.5,18.3]);
+ const knapp=[{id:'p075',qty:3},{id:'p074',qty:11}],wege={address:'Teststraße 1, 40479',cart:knapp}; // 14,70 € Ware + 0,45 € Pfand
+ assert.equal((await request(shop,{body:order({...wege,fulfillment:'delivery'}),ip:freshIp()})).status,422);
+ assert.equal((await request(shop,{body:{action:'quote',...wege},ip:freshIp()})).code,'MINDESTWERT');
+ const q=await request(shop,{body:{action:'quote',address:wege.address,cart:[{id:'p075',qty:4}]},ip:freshIp()});assert.deepEqual([q.pfand,q.total],[0.6,18.3]);
+});
+
 test('sold-out items: staff sets, public reads, order with sold-out item refused',async()=>{
  const t=await staff();
  assert.equal((await request(staffApi,{token:t,body:{action:'inventory-update',disabled:[ITEM]}})).status,200);

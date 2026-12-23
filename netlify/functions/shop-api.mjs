@@ -1,7 +1,7 @@
 // Öffentliche Shop-API (ohne Anmeldung): Bestellweg/Verfügbarkeit lesen, Bestellung aufgeben,
 // eigene Bestellung per Kunden-Token abfragen, Push für die eigene Bestellung registrieren.
 // Gibt niemals Daten anderer Kunden oder interne Felder heraus.
-import {lookup} from './nebu-catalog.mjs';
+import {catalog,lookup} from './nebu-catalog.mjs';
 import {checkAddress} from './delivery-check.mjs';
 import {json,readJson,clientIp,sha256,tx,pool,rateLimited,logError,config,getSetting} from '../lib/core.mjs';
 import {shopState,acceptingNow} from '../lib/shop-state.mjs';
@@ -10,7 +10,8 @@ import {validatePhone,phoneKey,addressKey,newOrderId,kurzNr,naechsteTagesnummer,
 import {mitZugang} from '../lib/zugang.mjs';
 
 const ORDER_ID=/^[TN][A-Z0-9]{6,20}$/;
-const PROTECTED=['fee','total','subtotal','routeKm','minimum','eligible','paymentReceived','paymentMethod','status','riskFlag','delivery','deliveryQuote','acceptedAt','createdAt','updatedAt','id','version','kitchenPrint'];
+const PFAND=Object.fromEntries(catalog.filter(p=>p.pfandCents).map(p=>[p.id,p.pfandCents/100])); // €/Stück, zeigt der Warenkorb an
+const PROTECTED=['fee','pfand','total','subtotal','routeKm','minimum','eligible','paymentReceived','paymentMethod','status','riskFlag','delivery','deliveryQuote','acceptedAt','createdAt','updatedAt','id','version','kitchenPrint'];
 
 export default mitZugang(async req=>{
  if(req.method!=='POST')return json({error:'Methode nicht erlaubt'},405);
@@ -20,7 +21,7 @@ export default mitZugang(async req=>{
    case 'config':case 'inventory':{
     const [mode,state,disabled,schalter]=await Promise.all([getSetting('orderingMode'),shopState(),disabledIds(),getSetting('lieferschalter')]);
     const open=acceptingNow(state,config.realHours,new Date(clock.now()));
-    return json({orderingMode:mode,accepting:mode==='online'&&open.ok,reason:open.ok?null:open.reason,statusMode:state.statusMode,prepTime:state.prepTime,disabled,pickup:schalter.abholung===true,delivery:schalter.lieferung===true},200,{'cache-control':'no-store'});
+    return json({orderingMode:mode,accepting:mode==='online'&&open.ok,reason:open.ok?null:open.reason,statusMode:state.statusMode,prepTime:state.prepTime,disabled,pickup:schalter.abholung===true,delivery:schalter.lieferung===true,pfand:PFAND},200,{'cache-control':'no-store'});
    }
    case 'quote':return await quote(req,body);
    case 'create':return await create(req,body);
@@ -56,15 +57,15 @@ async function alreadyReceived(body){
 function checkCart(requested,disabled){
  if(!Array.isArray(requested)||!requested.length||requested.length>76)return {error:'Bitte mindestens einen gültigen Artikel auswählen.',status:422};
  if(requested.some(l=>disabled.includes(l?.id)))return {error:'Ein Artikel im Warenkorb ist inzwischen ausverkauft. Bitte Warenkorb aktualisieren.',status:409};
- const seen=new Set();let subtotalCents=0;const items=[];
+ const seen=new Set();let subtotalCents=0,pfandCents=0;const items=[];
  for(const line of requested){
   if(!line||typeof line!=='object'||Object.keys(line).some(k=>!['id','qty'].includes(k)))return {error:'Ungültige Warenkorb-Daten',status:422};
   const product=lookup.get(line.id);
   if(!product||!Number.isInteger(line.qty)||line.qty<1||line.qty>30||seen.has(line.id))return {error:'Ungültiger Artikel oder Menge',status:422};
-  seen.add(line.id);subtotalCents+=product.cents*line.qty;items.push({name:product.name,price:product.cents/100,qty:line.qty});
+  seen.add(line.id);subtotalCents+=product.cents*line.qty;pfandCents+=(product.pfandCents||0)*line.qty;items.push({name:product.name,price:product.cents/100,qty:line.qty});
  }
  if(subtotalCents>100000)return {error:'Bestellwert über 1.000 €: bitte telefonisch bestellen.',status:422};
- return {items,subtotalCents};
+ return {items,subtotalCents,pfandCents}; // Pfand zählt nicht zum Mindestbestellwert
 }
 
 // Vorabprüfung für die Kasse: Gebühr, Mindestwert, voraussichtliche Ankunft. Legt nichts an.
@@ -80,7 +81,7 @@ async function quote(req,body){
  if(checked.subtotalCents<Math.round(q.minimum*100))return no('MINDESTWERT','Mindestbestellwert für diese Adresse: '+q.minimum.toFixed(2).replace('.',',')+' €.',pickup);
  const r=checkNewDelivery(lage,{quote:q,warenwertCent:checked.subtotalCents,payment:body.payment??'bar'});
  if(!r.ok)return no(r.code,r.text,r.abholungAnbieten);
- return json({eligible:true,km:q.km,fee:q.fee,minimum:q.minimum,total:r.summeCent/100,arrival:new Date(r.ankunft).toISOString(),orderUntil:r.bestellschluss?new Date(r.bestellschluss).toISOString():null});
+ return json({eligible:true,km:q.km,fee:q.fee,minimum:q.minimum,pfand:checked.pfandCents/100,total:(r.summeCent+checked.pfandCents)/100,arrival:new Date(r.ankunft).toISOString(),orderUntil:r.bestellschluss?new Date(r.bestellschluss).toISOString():null});
 }
 
 async function create(req,body){
@@ -104,7 +105,7 @@ async function create(req,body){
  const email=String(body.email||'').trim();if(email&&(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return json({error:'Bitte eine gültige E-Mail-Adresse eingeben oder das Feld leer lassen.'},422);
  const phone=String(body.phone||'').trim();const phoneError=validatePhone(phone);if(phoneError)return json({error:phoneError},422);
  const checked=checkCart(body.cart,await disabledIds(state));if(checked.error)return json({error:checked.error},checked.status);
- const {items,subtotalCents}=checked;
+ const {items,subtotalCents,pfandCents}=checked;
  const notes=String(body.notes||'').trim(),floor=String(body.floor||'').trim(),bell=String(body.bell||'').trim();
  if(notes.length>500||floor.length>30||bell.length>80)return json({error:'Sonderwünsche oder Adresszusätze sind zu lang.'},422);
  const fulfillment=body.fulfillment==='pickup'?'pickup':'delivery';let delivery=null;
@@ -129,7 +130,7 @@ async function create(req,body){
   if(recent.phone>=2)reasons.push('Mindestens 3 Bestellungen mit derselben Telefonnummer innerhalb von 10 Minuten.');
   if(recent.addr>=2)reasons.push('Mindestens 3 Lieferbestellungen an dieselbe Adresse innerhalb von 10 Minuten.');
   const riskFlag=reasons.length?{level:'review',reason:reasons.join(' '),recentCount:Math.max(recent.phone,recent.addr)+1}:null;
-  const data={customer,email,phone,notes,floor:fulfillment==='delivery'?floor:'',bell:fulfillment==='delivery'?bell:'',riskFlag,address,items,subtotal:subtotalCents/100,fee,total:(subtotalCents+Math.round(fee*100))/100,routeKm:delivery?.km??null,...(delivery?{strecke:{meter:delivery.meter,fahrzeitMin:delivery.fahrzeitMin,rueckfahrtMin:delivery.rueckfahrtMin,strasse:delivery.strasse,stadtteil:delivery.stadtteil}}:{}),paymentMethod:PAYMENTS[payment],paymentReceived:false,reminderSentAt:null,eta:null};
+  const data={customer,email,phone,notes,floor:fulfillment==='delivery'?floor:'',bell:fulfillment==='delivery'?bell:'',riskFlag,address,items,subtotal:subtotalCents/100,fee,pfand:pfandCents/100,total:(subtotalCents+pfandCents+Math.round(fee*100))/100,routeKm:delivery?.km??null,...(delivery?{strecke:{meter:delivery.meter,fahrzeitMin:delivery.fahrzeitMin,rueckfahrtMin:delivery.rueckfahrtMin,strasse:delivery.strasse,stadtteil:delivery.stadtteil}}:{}),paymentMethod:PAYMENTS[payment],paymentReceived:false,reminderSentAt:null,eta:null};
   const th=await tokenHash(token);
   for(let attempt=0;attempt<5;attempt++){
    await db.query('SAVEPOINT ins');

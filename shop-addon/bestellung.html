@@ -54,11 +54,12 @@ function render(o){
  else if(o.status==='delivery_failed'){parts.push(h('div',{className:'card bad'},h('p',{className:'big'},'Zustellung nicht abgeschlossen')))}
  else{
   if(o.status==='new')parts.push(h('p',{},'Wir haben deine Bestellung erhalten und bestätigen sie gleich. Diese Seite aktualisiert sich automatisch.'));
+  if(o.status==='new'&&Date.now()-Date.parse(o.createdAt)>10*60000)parts.push(h('p',{className:'big'},'Noch keine Bestätigung? Bitte ruf uns kurz an: ',h('a',{href:'tel:+4915730642210'},'0157 30642210')));
   if(o.deliveryDueAt&&!['picked_up','delivered'].includes(o.status))parts.push(h('p',{className:'zeit'},(pickup?'Abholbereit ca. ':'Lieferung ca. '),h('b',{},time(o.deliveryDueAt)+' Uhr')));
   if(pickup&&o.eta&&o.acceptedAt&&o.status!=='picked_up')parts.push(h('p',{className:'muted'},'Abholzeit: '+o.eta+' Minuten ab Annahme um '+time(o.acceptedAt)+' Uhr'));
   parts.push(h('ul',{className:'steps'},flow.map(([s,label],i)=>h('li',{className:i<idx?'done':i===idx?'now':''},label))));
  }
- parts.push(h('table',{},(o.items||[]).map(i=>h('tr',{},h('td',{},i.qty+'× '+i.name),h('td',{},euro(i.price*i.qty)))),o.fee?h('tr',{},h('td',{},'Liefergebühr'),h('td',{},euro(o.fee))):null,h('tr',{},h('td',{},h('strong',{},'Gesamt')),h('td',{},h('strong',{},euro(o.total))))));
+ parts.push(h('table',{},(o.items||[]).map(i=>h('tr',{},h('td',{},i.qty+'× '+i.name),h('td',{},euro(i.price*i.qty)))),o.pfand?h('tr',{},h('td',{},'Pfand'),h('td',{},euro(o.pfand))):null,o.fee?h('tr',{},h('td',{},'Liefergebühr'),h('td',{},euro(o.fee))):null,h('tr',{},h('td',{},h('strong',{},'Gesamt')),h('td',{},h('strong',{},euro(o.total))))));
  parts.push(h('p',{className:'muted'},'Bezahlung: '+(o.paymentMethod==='paypal_qr'?'PayPal-QR':'bar')+' '+(pickup?'bei Abholung':'beim Fahrer')+(o.paymentReceived?' – bezahlt':'')+'.'));
  root.replaceChildren(...parts);
  if(['picked_up','delivered','rejected','delivery_failed'].includes(o.status))clearInterval(timer);

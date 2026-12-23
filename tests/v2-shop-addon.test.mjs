@@ -73,10 +73,13 @@ test('shop opened before opening time unlocks without reload, input is kept',{sk
 test('legal pages: linked from shop and status page, gaps are marked, live build stops while anything is open',()=>{
  build('test');const read=f=>fs.readFileSync(path.join(ROOT,'dist',f),'utf8');
  for(const f of ['shop.html','bestellung.html'])for(const l of ['/impressum.html','/datenschutz.html',...(f==='shop.html'?['/allergene.html']:[]),'tel:+4915730642210'])assert.ok(read(f).includes('href="'+l+'"'),f+' '+l);
- const felder=ladeBetreiber(null,{}),offen=Object.values(felder).some(x=>x.status!=='ok');
+ const felder=ladeBetreiber(null,{}),offen=Object.values(felder).some(x=>!['ok','entfaellt'].includes(x.status));
  assert.equal(/<mark>/.test(read('impressum.html')+read('datenschutz.html')),offen);
  assert.equal(felder.inhaber.wert,'','Name des Inhabers steht nicht im öffentlichen Repository');
- build('test',{NEBU_INHABER:' Erika <Muster> '});assert.match(read('impressum.html'),/Einzelunternehmen, Inhaber: Erika &lt;Muster&gt;<br>/);assert.match(read('datenschutz.html'),/Inhaber: Erika &lt;Muster&gt;,/);
+ build('test',{NEBU_INHABER:' Erika <Muster> '});assert.match(read('impressum.html'),/<p>Erika &lt;Muster&gt;<br>NEBU Sushi &amp; More \(Einzelunternehmen\)<br>/);assert.match(read('datenschutz.html'),/<p>Erika &lt;Muster&gt;, NEBU Sushi &amp; More,/);
+ assert.doesNotMatch(read('impressum.html'),/Handelsregister|Register:/,'ohne Eintrag entfällt die Angabe');assert.match(read('impressum.html'),/nicht an Streitbeilegungsverfahren[^<]*<\/p>/);
+ assert.equal(felder.ustId.wert,'','Umsatzsteuer-ID kommt aus der privaten Konfiguration');
+ for(const [id,ok] of [['DE136695976',true],['de 136 695 976',true],['DE136695967',false],['136695976',false]]){const u=ladeBetreiber(null,{NEBU_UST_ID:id}).ustId;assert.deepEqual([u.status,u.wert],ok?['ok','DE136695976']:['fehlt',''],id)}
  if(offen)assert.throws(()=>build('live',{NEBU_ENTWURF:''}),/Live-Build gestoppt/);else assert.doesNotThrow(()=>build('live',{NEBU_ENTWURF:''}));
 });
 
@@ -145,6 +148,15 @@ test('online mode: delivery needs address; server error shown; closed shop disab
  assert.match(c.d.getElementById('cartContent').textContent,/16:00–21:00/);
 });
 
+test('Pfand: Warenkorb und Rückfrage nennen es getrennt, Endbetrag stimmt; Literpreis am Getränk',{skip},async()=>{
+ const t=await boot({config:{orderingMode:'online',accepting:true,disabled:[],pfand:{p075:0.15}},createResponse:[422,{error:'x'}]});
+ addFirst(t,1);assert.ok(!t.d.querySelector('#nebuPfand'),'ohne Getränk kein Pfand');
+ const karte=[...t.d.querySelectorAll('.product-card')].find(c=>/Coca-Cola 0,33l/.test(c.textContent));assert.match(karte.textContent,/11,52 €\/l · zzgl\. 0,15 € Pfand/);
+ karte.querySelector('.add-button').click();karte.querySelector('.add-button').click();t.w.renderCart();
+ assert.match(t.d.querySelector('#nebuPfand').textContent,/zzgl\. Pfand 0,30 €zusammen 12,70 €/);
+ t.d.getElementById('customerName').value='Ben';t.d.getElementById('customerPhone').value='0211 7654321';t.d.getElementById('nebuSubmit').click();await new Promise(r=>setTimeout(r,60));
+ assert.match(t.calls.find(c=>c.url==='CONFIRM').text,/Warenwert: 12,40 €\nPfand: 0,30 €\nGesamt: 12,70 €/);
+});
 test('delivery: fee and final total are shown before ordering; below minimum nothing is sent',{skip},async()=>{
  const start=async quote=>{const t=await boot({config:{orderingMode:'online',accepting:true,disabled:[]},createResponse:[422,{error:'x'}],quote});addFirst(t,2);
   [...t.d.querySelectorAll('.pickup-mode-button')].find(b=>b.textContent==='Lieferung').click();

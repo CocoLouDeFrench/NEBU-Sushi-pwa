@@ -447,13 +447,15 @@ export const catalog = [
   "id": "p075",
   "category": "Getränke",
   "name": "Coca-Cola 0,33l (Mehrweg)",
-  "cents": 380
+  "cents": 380,
+  "pfandCents": 15
  },
  {
   "id": "p076",
   "category": "Getränke",
   "name": "Coca-Cola Zero Sugar 0,33l (Mehrweg)",
-  "cents": 380
+  "cents": 380,
+  "pfandCents": 15
  }
 ];
 export const lookup = new Map(catalog.map(item=>[item.id,item]));

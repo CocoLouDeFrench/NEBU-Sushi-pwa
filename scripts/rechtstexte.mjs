@@ -3,15 +3,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ustIdGueltig=id=>{if(!/^DE\d{9}$/.test(id))return false;let p=10;for(const c of id.slice(2,10)){const s=(Number(c)+p)%10||10;p=2*s%11}return (11-p)%10===Number(id[10])};
 // zusatz: private Datei mit weiteren Vorschlägen (nur für die Vorschau, nicht im Repository)
 export function ladeBetreiber(zusatz,umgebung=process.env){
  const felder=JSON.parse(fs.readFileSync(path.join(ROOT,'shop-addon/betreiber.json'),'utf8')).felder;
  if(zusatz)for(const [k,v] of Object.entries(JSON.parse(fs.readFileSync(zusatz,'utf8'))))felder[k]={...felder[k],...v};
  // Private Angaben (z. B. Name des Inhabers) aus der Netlify-Konfiguration, damit sie nicht im öffentlichen Repository stehen.
  for(const x of Object.values(felder)){const v=x.umgebung&&String(umgebung[x.umgebung]||'').trim();if(v){x.wert=v;x.status='ok'}}
+ // Tippfehler in der Umsatzsteuer-ID fallen über Form und Prüfziffer auf und gelten als offene Angabe.
+ const u=felder.ustId;if(u?.status==='ok'&&!ustIdGueltig(u.wert=u.wert.replace(/\s/g,'').toUpperCase())){u.status='fehlt';u.wert=''}
  return felder;
 }
-export const offeneAngaben=f=>Object.values(f).filter(x=>x.status!=='ok').map(x=>x.name+(x.status==='pruefen'?' (bestätigen)':x.umgebung?' (Umgebungsvariable '+x.umgebung+' setzen)':''));
+export const offeneAngaben=f=>Object.values(f).filter(x=>!['ok','entfaellt'].includes(x.status)).map(x=>x.name+(x.status==='pruefen'?' (bestätigen)':x.umgebung?' (Umgebungsvariable '+x.umgebung+' setzen)':''));
 const feld=(f,k)=>{const x=f[k];return x.status==='ok'?esc(x.wert):x.wert?esc(x.wert)+' <mark>bitte bestätigen'+(x.quelle?' · Quelle: '+esc(x.quelle):'')+'</mark>':'<mark>fehlt: '+esc(x.name)+'</mark>'};
 export const telHref=t=>'tel:'+t.replace(/[^\d+]/g,'').replace(/^0/,'+49');
 export const seite=(f,titel,inhalt,n=offeneAngaben(f).length)=>{return `<!doctype html>
@@ -34,11 +37,13 @@ ${n?'<p class="entwurf"><strong>Entwurf, nicht veröffentlicht.</strong> Gelb ma
 </main></body></html>
 `};
 export const impressum=f=>seite(f,'Impressum',`<h2>Angaben nach § 5 DDG</h2>
-<p>${feld(f,'firma')}<br>${feld(f,'rechtsform')}, Inhaber: ${feld(f,'inhaber')}<br>${feld(f,'strasse')}<br>${feld(f,'ort')}</p>
+<p>${feld(f,'inhaber')}<br>${feld(f,'firma')} (${feld(f,'rechtsform')})<br>${feld(f,'strasse')}<br>${feld(f,'ort')}</p>
 <h2>Kontakt</h2>
 <p>Telefon: ${feld(f,'telefon')}<br>E-Mail: ${feld(f,'email')}</p>
-<h2>Register und Umsatzsteuer</h2>
-<p>Register: ${feld(f,'register')}<br>Umsatzsteuer-ID nach § 27a UStG: ${feld(f,'ustId')}</p>
+${f.register.status==='entfaellt'?'':`<h2>Handelsregister</h2>
+<p>${feld(f,'register')}</p>
+`}<h2>Umsatzsteuer</h2>
+<p>Umsatzsteuer-ID nach § 27a UStG: ${feld(f,'ustId')}</p>
 <h2>Inhaltlich verantwortlich</h2>
 <p>${feld(f,'inhaber')}, Anschrift wie oben</p>
 <h2>Verbraucherstreitbeilegung</h2>
@@ -46,7 +51,7 @@ export const impressum=f=>seite(f,'Impressum',`<h2>Angaben nach § 5 DDG</h2>
 <h2>Haftung für Links</h2>
 <p>Trotz sorgfältiger inhaltlicher Kontrolle übernehmen wir keine Haftung für die Inhalte externer Links. Für den Inhalt der verlinkten Seiten sind ausschließlich deren Betreiber verantwortlich.</p>`);
 export const datenschutz=f=>seite(f,'Datenschutz',`${f.rechtspruefung.status==='ok'?'':'<p><mark>Text vor der Veröffentlichung rechtlich prüfen lassen</mark></p>\n'}<h2>Verantwortlich</h2>
-<p>${feld(f,'firma')}, Inhaber: ${feld(f,'inhaber')}, ${feld(f,'strasse')}, ${feld(f,'ort')}<br>E-Mail: ${feld(f,'email')}, Telefon: ${feld(f,'telefon')}</p>
+<p>${feld(f,'inhaber')}, ${feld(f,'firma')}, ${feld(f,'strasse')}, ${feld(f,'ort')}<br>E-Mail: ${feld(f,'email')}, Telefon: ${feld(f,'telefon')}</p>
 <h2>Aufruf der Seite</h2>
 <p>Der Shop liegt bei Netlify, Inc. (USA). Beim Aufruf verarbeitet Netlify technisch nötige Daten wie IP-Adresse, Zeitpunkt und aufgerufene Seite, damit die Seite ausgeliefert wird und sicher bleibt (Art. 6 Abs. 1 lit. f DSGVO). Vertrag zur Auftragsverarbeitung und Grundlage der Übermittlung in die USA: ${feld(f,'hoster')}</p>
 <h2>Online-Bestellung</h2>

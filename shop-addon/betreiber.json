@@ -1,5 +1,5 @@
 {
-  "hinweis": "Angaben für Impressum, Datenschutz und Kontakt. status: ok = bestätigt, pruefen = Vorschlag, fehlt = noch offen. Private Angaben kommen beim Build aus Umgebungsvariablen (Feld umgebung) und stehen nicht im Repository. Der Live-Build bricht ab, solange nicht alles ok ist. Allergene prüft er in shop-addon/allergene.json.",
+  "hinweis": "Angaben für Impressum, Datenschutz und Kontakt. status: ok = bestätigt, pruefen = Vorschlag, fehlt = noch offen, entfaellt = trifft nicht zu und wird weggelassen. Private Angaben kommen beim Build aus Umgebungsvariablen (Feld umgebung) und stehen nicht im Repository. Der Live-Build bricht ab, solange nicht alles ok ist. Allergene prüft er in shop-addon/allergene.json.",
   "felder": {
     "firma": {
       "name": "Name des Unternehmens",
@@ -37,20 +37,23 @@
       "quelle": "Impressum auf www.nebusushi.com, abgerufen am 23.12.2026"
     },
     "ustId": {
-      "name": "Umsatzsteuer-ID (falls vorhanden)",
+      "name": "Umsatzsteuer-ID",
       "wert": "",
-      "status": "fehlt"
+      "status": "fehlt",
+      "umgebung": "NEBU_UST_ID",
+      "quelle": "private Konfiguration, vom Inhaber bestätigt am 23.12.2026"
     },
     "register": {
-      "name": "Handelsregister (Gericht und Nummer, oder „nicht eingetragen“)",
+      "name": "Handelsregister",
       "wert": "",
-      "status": "fehlt"
+      "status": "entfaellt",
+      "quelle": "Inhaber, 23.12.2026: Einzelunternehmen mit Gewerbeanmeldung, kein Eintrag bekannt"
     },
     "schlichtung": {
       "name": "Teilnahme an der Verbraucherschlichtung",
       "wert": "Wir nehmen nicht an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teil und sind dazu nicht verpflichtet.",
-      "status": "pruefen",
-      "quelle": "üblicher Text"
+      "status": "ok",
+      "quelle": "Inhaber, 23.12.2026: keine Teilnahme"
     },
     "loeschfrist": {
       "name": "Löschfrist für Kundendaten",
@@ -60,8 +63,9 @@
     },
     "hoster": {
       "name": "Vertrag zur Auftragsverarbeitung mit Netlify",
-      "wert": "",
-      "status": "fehlt"
+      "wert": "Es gilt der Vertrag zur Auftragsverarbeitung von Netlify (Data Processing Agreement) als Teil der Nutzungsbedingungen, mit EU-Standardvertragsklauseln.",
+      "status": "pruefen",
+      "quelle": "Mitteilung von Netlify zu den Nutzungsbedingungen 2023, Fassung noch nicht selbst geprüft"
     },
     "rechtspruefung": {
       "name": "Rechtliche Prüfung der Datenschutzerklärung",

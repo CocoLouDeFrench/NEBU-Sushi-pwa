@@ -62,6 +62,8 @@ async function refresh(){
   window.renderCart();setMsg(message);if(id)queueMicrotask(()=>document.getElementById(id)?.focus({preventScroll:true}));
  }catch{}
 }
+// Pfand steht im Shop als „zzgl.“ am Artikel und gehört in den Betrag, den der Kunde am Ende zahlt.
+const pfandSumme=()=>Object.entries(window.cart||cart).reduce((s,[key,i])=>s+Math.round((cfg.pfand?.[idMap.get(key)]||0)*100)*i.quantity,0)/100;
 const closedNow=()=>!cfg.accepting||(cfg.pickup===false&&cfg.delivery===false);
 
 function transform(){
@@ -70,6 +72,7 @@ function transform(){
  box.querySelectorAll('.pickup-mode-toggle,#pickupMode,#pickupTimeNow,#pickupTimeLater,.whatsapp-button,.cart-notice').forEach(n=>n.remove());
  document.querySelectorAll('#cartContent > .cart-notice').forEach(n=>n.remove());
  const prev=box.previousElementSibling;if(prev&&!prev.classList.contains('cart-total')&&prev.tagName==='DIV')prev.remove();
+ const pfand=pfandSumme();if(pfand)document.querySelector('#cartContent .cart-total')?.after(h('div',{id:'nebuPfand',style:'display:flex;justify-content:space-between;gap:12px;margin:-6px 0 14px;font-size:15px'},h('span',{},'zzgl. Pfand '+euroFmt(pfand)),h('strong',{},'zusammen '+euroFmt(Object.values(window.cart||cart).reduce((s,i)=>s+i.price*i.quantity,0)+pfand))));
  const phone=box.querySelector('#customerPhone'),note=box.querySelector('#orderNote');
  if(note)note.placeholder='Sonderwünsche (z. B. ohne Wasabi)';
  const payBtn=(value,label)=>h('button',{type:'button',className:'pickup-mode-button'+(form.payment===value?' active':''),'aria-pressed':String(form.payment===value),on:{click:()=>{form.payment=value;window.renderCart()}}},label);
@@ -90,7 +93,7 @@ function transform(){
  const closed=closedNow();
  const button=h('button',{type:'button',className:'whatsapp-button',id:'nebuSubmit',style:'background:var(--gold);color:black'+(closed?';opacity:.45':''),disabled:closed,on:{click:submit}},'Zahlungspflichtig bestellen');
  const info=h('div',{className:'cart-notice'},
-  (form.fulfillment==='delivery'?'Bezahlung: '+(form.payment==='bar'?'bar':'per PayPal-QR')+' beim Fahrer.':'Bezahlung: bar bei Abholung.')+' Deine Abhol- bzw. Lieferzeit bestätigen wir direkt nach Annahme'+(cfg.prepTime?' (Zubereitung aktuell '+cfg.prepTime+')':'')+'. Den Status siehst du nach dem Absenden. Preise inkl. MwSt. ',h('a',{href:'/datenschutz.html',style:'color:var(--gold)'},'Datenschutz'),' · ',h('a',{href:'/allergene.html',style:'color:var(--gold)'},'Allergene und Zusatzstoffe'),' · Fragen? ',h('a',{href:'tel:+4915730642210',style:'color:var(--gold)'},PHONE));
+  (form.fulfillment==='delivery'?'Bezahlung: '+(form.payment==='bar'?'bar':'per PayPal-QR')+' beim Fahrer.':'Bezahlung: bar bei Abholung.')+' Deine Abhol- bzw. Lieferzeit bestätigen wir direkt nach Annahme'+(cfg.prepTime?' (Zubereitung aktuell '+cfg.prepTime+')':'')+'. Den Status siehst du nach dem Absenden. Preise inkl. MwSt. Für frisch zubereitete Speisen besteht kein Widerrufsrecht (§ 312g Abs. 2 BGB). ',h('a',{href:'/datenschutz.html',style:'color:var(--gold)'},'Datenschutz'),' · ',h('a',{href:'/allergene.html',style:'color:var(--gold)'},'Allergene und Zusatzstoffe'),' · Fragen? ',h('a',{href:'tel:+4915730642210',style:'color:var(--gold)'},PHONE));
  const anchor=phone||box.firstChild;
  anchor.after(toggle,delivery,email);
  if(note)note.after(honeypot);else box.append(honeypot);
@@ -116,7 +119,7 @@ async function submit(){
  const total=entries.reduce((s,[,i])=>s+i.price*i.quantity,0);
  busy=true;const btn=document.getElementById('nebuSubmit');if(btn)btn.disabled=true;setMsg('');
  const release=()=>{busy=false;const b=document.getElementById('nebuSubmit');if(b){b.disabled=closedNow();b.textContent='Zahlungspflichtig bestellen'}};
- let fee=0,arrival='';
+ let fee=0,arrival='';const pfand=pfandSumme();
  if(form.fulfillment==='delivery'){
   // Liefergebühr und Endpreis stehen fest, bevor zahlungspflichtig bestellt wird.
   if(btn)btn.textContent='Adresse wird geprüft …';
@@ -125,7 +128,7 @@ async function submit(){
   if(problem){release();return setMsg(problem+(q.data.offerPickup===false||cfg.pickup===false||/abholung/i.test(problem)?'':' Du kannst stattdessen „Abholung“ wählen.'))}
   fee=q.data.fee;arrival=new Date(q.data.arrival).toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'});
  }
- if(!window.confirm('Bitte kurz prüfen:\n\n'+(form.fulfillment==='delivery'?'Lieferung an: '+form.address.trim():'Abholung im Restaurant')+'\nName: '+customer+'\nTelefon: '+phone+'\nWarenwert: '+euroFmt(total)+(form.fulfillment==='delivery'?'\nLiefergebühr: '+euroFmt(fee):'')+'\nGesamt: '+euroFmt(total+fee)+(form.fulfillment==='delivery'?'\nZahlung: '+(form.payment==='bar'?'bar':'PayPal-QR')+' beim Fahrer\nAnkunft voraussichtlich ab '+arrival+' Uhr (genaue Zeit nach Annahme)':'')+'\n\nJetzt zahlungspflichtig bestellen?')){release();return}
+ if(!window.confirm('Bitte kurz prüfen:\n\n'+(form.fulfillment==='delivery'?'Lieferung an: '+form.address.trim():'Abholung im Restaurant')+'\nName: '+customer+'\nTelefon: '+phone+'\nWarenwert: '+euroFmt(total)+(form.fulfillment==='delivery'?'\nLiefergebühr: '+euroFmt(fee):'')+(pfand?'\nPfand: '+euroFmt(pfand):'')+'\nGesamt: '+euroFmt(total+pfand+fee)+(form.fulfillment==='delivery'?'\nZahlung: '+(form.payment==='bar'?'bar':'PayPal-QR')+' beim Fahrer\nAnkunft voraussichtlich ab '+arrival+' Uhr (genaue Zeit nach Annahme)':'')+'\n\nJetzt zahlungspflichtig bestellen?')){release();return}
  if(btn)btn.textContent='Wird gesendet …';
  try{
   const body={action:'create',customer,phone,email:form.email.trim(),notes,fulfillment:form.fulfillment,cart:lines};

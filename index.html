@@ -792,7 +792,7 @@ button{
 
   .product-name{
     font-size:16px;
-    min-height:44px;
+    min-height:2.6em;
   }
 
   .product-price{
@@ -830,6 +830,8 @@ button{
   padding: .8rem 1.3rem; background: var(--gold); color: #111;
   border: 0; border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer;
 }
+
+.product-price-note{color:#b9b9b9;font-size:12px;line-height:1.35;margin-top:2px}
 
 /* Tippflächen auf Touch-Geräten */
 @media(pointer:coarse){
@@ -1780,7 +1782,8 @@ const menu = [
       {
         name:"Coca-Cola 0,33l (Mehrweg)",
         price:3.80,
-        description:"0,33 l Mehrwegflasche, zzgl. 0,15 € Pfand. Enthält Koffein (10 mg/100 ml).",
+        description:"0,33 l Mehrwegflasche (11,52 €/l), zzgl. 0,15 € Pfand. Enthält Koffein (10 mg/100 ml).",
+        priceNote:"11,52 €/l · zzgl. 0,15 € Pfand",
         image:"images/Coca-Cola 0,33l.jpg",
         available:true
       },
@@ -1788,7 +1791,8 @@ const menu = [
       {
         name:"Coca-Cola Zero Sugar 0,33l (Mehrweg)",
         price:3.80,
-        description:"0,33 l Mehrwegflasche, zzgl. 0,15 € Pfand. Enthält Koffein (10 mg/100 ml).",
+        description:"0,33 l Mehrwegflasche (11,52 €/l), zzgl. 0,15 € Pfand. Enthält Koffein (10 mg/100 ml).",
+        priceNote:"11,52 €/l · zzgl. 0,15 € Pfand",
         image:"images/Coca-Cola Zero Sugar 0,33l.jpg",
         available:true
       }
@@ -2102,6 +2106,8 @@ function renderMenu(searchTerm=""){
 
           <img
             class="product-image"
+            loading="lazy"
+            decoding="async"
             src="${imageCandidates(product)[0]}"
             alt="${product.name}"
             data-candidates='${JSON.stringify(imageCandidates(product).slice(1))}'
@@ -2155,6 +2161,7 @@ function renderMenu(searchTerm=""){
               <div class="product-price">
                 ${euro(product.price)}
               </div>
+              ${product.priceNote ? `<div class="product-price-note">${product.priceNote}</div>` : ""}
             `
             : `
               <div class="unavailable-label">
