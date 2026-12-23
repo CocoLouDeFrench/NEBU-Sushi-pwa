@@ -14,7 +14,7 @@ export const pushes=[];
 export const shopAdmin={state:{statusMode:'open',prepTime:'ca. 35 Minuten',soldOut:[]}};
 mock.module('@netlify/blobs',{namedExports:{getStore:()=>({get:async()=>shopAdmin.state,setJSON:async()=>{},set:async()=>{}})}});
 mock.module('web-push',{defaultExport:{setVapidDetails(){},sendNotification:async(sub,payload)=>{pushes.push({endpoint:sub.endpoint,payload:JSON.parse(payload)});if(sub.endpoint.includes('gone'))throw Object.assign(Error('gone'),{statusCode:410})}}});
-mock.module(new URL('../netlify/functions/delivery-check.mjs',import.meta.url).href,{namedExports:{checkAddress:async a=>/außerhalb/.test(a)?{eligible:false,message:'Außerhalb des Liefergebiets'}:{eligible:true,minimum:15,fee:2.5,km:1.2}}});
+mock.module(new URL('../netlify/functions/delivery-check.mjs',import.meta.url).href,{namedExports:{checkAddress:async a=>/außerhalb/.test(a)?{eligible:false,message:'Außerhalb des Liefergebiets'}:{eligible:true,minimum:15,fee:2.5,km:1.2,meter:1200,fahrzeitMin:5,rueckfahrtMin:6,strasse:'Teststraße',stadtteil:'Pempelfort'}}});
 
 const dir=fs.mkdtempSync(path.join('/tmp/pgdata','db-'));fs.chmodSync(dir,0o777);
 const port=50000+Math.floor(Math.random()*10000);
@@ -24,10 +24,15 @@ export const db=new pg.Pool({host:'127.0.0.1',port,user:'postgres',password:'pw'
 db.on('error',()=>{});
 const core=await import('../netlify/lib/core.mjs');
 core.setPoolForTests(db);
+// Feste Uhrzeit (heute 18:00 Berlin + Testlaufzeit), damit Lieferzeiten nicht vom Startzeitpunkt der Tests abhängen.
+const {clock}=await import('../netlify/lib/delivery.mjs');const {zeitAmTag}=await import('../netlify/lib/lieferregeln.mjs');
+export const time={set(hhmm){const base=zeitAmTag(Date.now(),hhmm),start=Date.now();clock.now=()=>base+Date.now()-start}};
+time.set('18:00');
 const migrations=path.join(path.dirname(new URL(import.meta.url).pathname),'../netlify/database/migrations');
 export async function migrate(){for(const f of fs.readdirSync(migrations).sort())await db.query(fs.readFileSync(path.join(migrations,f),'utf8'))}
 export async function reset(){
  await db.query('TRUNCATE nebu_audit, nebu_rate_limits, nebu_push_subscriptions, nebu_settings, nebu_staff_sessions, nebu_staff, nebu_orders CASCADE');
+ time.set('18:00');delete env.NEBU_REAL_HOURS;
  pushes.length=0;shopAdmin.state={statusMode:'open',prepTime:'ca. 35 Minuten',soldOut:[]};
 }
 export async function shutdown(){await db.end();await ep.stop()}

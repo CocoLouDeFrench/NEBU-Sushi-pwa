@@ -1,6 +1,7 @@
 // Bestelllogik (gemeinsam für öffentliche Shop-API und Mitarbeiter-API).
 import webpush from 'web-push';
 import {config,pool,sha256,logError} from './core.mjs';
+import {DELIVERY_ETA_CHOICES,clock} from './delivery.mjs';
 
 export const FINAL_STATES=['picked_up','delivered','rejected','delivery_failed'];
 export const KITCHEN_STATES=['accepted','preparing'];
@@ -28,7 +29,7 @@ export function rowToOrder(r){
 }
 // Kundensicht: keine Kontakt-/Adressdaten, keine internen Prüf- oder Zahlungsprotokolle.
 export function customerView(o){
- const {customer,email,phone,address,bell,floor,notes,riskFlag,paymentHistory,paymentReversed,kitchenPrint,reminderSentAt,anonymized,...safe}=o;
+ const {customer,email,phone,address,bell,floor,notes,riskFlag,paymentHistory,paymentReversed,kitchenPrint,reminderSentAt,anonymized,strecke,tour,fertigAb,enrouteAt,tourEndeAt,etaVorschlag,...safe}=o;
  return safe;
 }
 // Mitarbeitersicht: alles, was für Annahme, Zubereitung, Lieferung und Kasse nötig ist.
@@ -67,12 +68,14 @@ export function applyStaffUpdate(o,body,staff){
  if(o.fulfillment!=='pickup'&&next==='picked_up')return {error:'Abholung nur für Abholbestellungen erlaubt.',status:409};
  if(next&&!(transitionsFor(o)[o.status]||[]).includes(next))return {error:'Bestellstatus wurde bereits geändert. Bitte Ansicht aktualisieren.',status:409};
  if(next==='delivery_failed'&&o.paymentReceived===true)return {error:'Zahlung bereits bestätigt. Zustellung fehlgeschlagen kann nicht gewählt werden.',status:409};
- if((next==='delivered'||next==='picked_up')&&o.paymentMethod==='cash'&&o.paymentReceived!==true)return {error:'Barzahlung noch offen: Bitte Zahlungseingang bestätigen, bevor du die Bestellung abschließt.',status:409};
+ if((next==='delivered'||next==='picked_up')&&['cash','paypal_qr'].includes(o.paymentMethod)&&o.paymentReceived!==true)return {error:(o.paymentMethod==='cash'?'Barzahlung':'PayPal-Zahlung')+' noch offen: Bitte Zahlungseingang bestätigen, bevor du die Bestellung abschließt.',status:409};
  if(next==='accepted'&&o.riskFlag?.level==='review'&&body.riskReviewed!==true)return {error:'Auffälliges Bestellmuster: Bitte Bestellung prüfen und die Annahme ausdrücklich bestätigen.',status:409};
- const now=new Date().toISOString();
+ const now=new Date(clock.now()).toISOString();
  if(next==='rejected'){const reason=String(body.cancelReason||'').trim();if(!reason||reason.length>300)return {error:'Bitte einen Ablehnungsgrund mit maximal 300 Zeichen angeben.',status:422};o.cancelReason=reason;o.cancelledAt=now}
- if(next==='accepted'){const eta=Number(body.eta);if(!ETA_CHOICES.includes(eta))return {error:'Ungültige Lieferzeit',status:400};o.eta=eta;o.acceptedAt=now;o.acceptedBy=staff.name;o.deliveryDueAt=new Date(Date.parse(now)+eta*60000).toISOString();if(!o.kitchenPrint)o.kitchenPrint={jobId:crypto.randomUUID(),status:'queued',queuedAt:now,attempts:0}}
+ if(next==='accepted'){const eta=Number(body.eta);if(!(o.fulfillment==='pickup'?ETA_CHOICES:DELIVERY_ETA_CHOICES).includes(eta))return {error:'Ungültige Lieferzeit',status:400};o.eta=eta;o.acceptedAt=now;o.acceptedBy=staff.name;o.deliveryDueAt=new Date(Date.parse(now)+eta*60000).toISOString();if(!o.kitchenPrint)o.kitchenPrint={jobId:crypto.randomUUID(),status:'queued',queuedAt:now,attempts:0}}
  if(next)o.status=next;
+ if(next==='enroute')o.enrouteAt=now;
+ if(['delivered','delivery_failed'].includes(next))o.tourEndeAt=now; // ab hier fährt der Fahrer weiter bzw. zurück
  if(typeof body.paymentReceived==='boolean'&&body.paymentReceived!==o.paymentReceived){
   if(['rejected','delivery_failed'].includes(o.status))return {error:'Bei abgelehnten oder gescheiterten Bestellungen kann keine Zahlung bestätigt werden.',status:409};
   const history=Array.isArray(o.paymentHistory)?o.paymentHistory:[];

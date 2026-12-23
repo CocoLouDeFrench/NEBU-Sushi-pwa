@@ -195,12 +195,12 @@ test('old shop admin stays in charge: closed status and sold-out keys are respec
 test('opening hours apply live in auto mode (16:00–20:50 Berlin), not in test',async()=>{
  const {acceptingNow}=await import('../netlify/lib/shop-state.mjs');
  const at=t=>new Date(t);
- assert.equal(acceptingNow({statusMode:'auto'},'live',at('2026-11-19T14:59:00Z')).ok,false,'15:59 Berlin');
- assert.equal(acceptingNow({statusMode:'auto'},'live',at('2026-11-19T15:00:00Z')).ok,true,'16:00');
- assert.equal(acceptingNow({statusMode:'auto'},'live',at('2026-11-19T19:49:00Z')).ok,true,'20:49');
- assert.equal(acceptingNow({statusMode:'auto'},'live',at('2026-11-19T19:50:00Z')).ok,false,'20:50');
- assert.equal(acceptingNow({statusMode:'auto'},'live',at('2026-07-01T18:30:00Z')).ok,true,'Sommerzeit 20:30');
- assert.equal(acceptingNow({statusMode:'open'},'live',at('2026-11-19T08:00:00Z')).ok,true,'Admin: geöffnet');
- assert.equal(acceptingNow({statusMode:'closed'},'test').ok,false);
- assert.equal(acceptingNow({statusMode:'auto'},'test',at('2026-11-19T08:00:00Z')).ok,true);
+ assert.equal(acceptingNow({statusMode:'auto'},true,at('2026-11-19T14:59:00Z')).ok,false,'15:59 Berlin');
+ assert.equal(acceptingNow({statusMode:'auto'},true,at('2026-11-19T15:00:00Z')).ok,true,'16:00');
+ assert.equal(acceptingNow({statusMode:'auto'},true,at('2026-11-19T19:49:00Z')).ok,true,'20:49');
+ assert.equal(acceptingNow({statusMode:'auto'},true,at('2026-11-19T19:50:00Z')).ok,false,'20:50');
+ assert.equal(acceptingNow({statusMode:'auto'},true,at('2026-07-01T18:30:00Z')).ok,true,'Sommerzeit 20:30');
+ assert.equal(acceptingNow({statusMode:'open'},true,at('2026-11-19T08:00:00Z')).ok,true,'Admin: geöffnet');
+ assert.equal(acceptingNow({statusMode:'closed'},false).ok,false);
+ assert.equal(acceptingNow({statusMode:'auto'},false,at('2026-11-19T08:00:00Z')).ok,true);
 });

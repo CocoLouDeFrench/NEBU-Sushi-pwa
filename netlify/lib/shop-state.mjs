@@ -18,10 +18,10 @@ export function berlinMinutes(d=new Date()){
  const p=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d);
  return Number(p.find(x=>x.type==='hour').value)*60+Number(p.find(x=>x.type==='minute').value);
 }
-// Ob gerade bestellt werden kann. Öffnungszeiten gelten nur live (Test soll jederzeit testbar sein).
-export function acceptingNow(state,environment,now=new Date()){
+// Ob gerade bestellt werden kann. Öffnungszeiten gelten nur live (Test soll jederzeit testbar sein, siehe config.realHours).
+export function acceptingNow(state,realHours,now=new Date()){
  if(state.statusMode==='closed')return {ok:false,reason:'Wir nehmen gerade keine Bestellungen an. Öffnungszeiten: '+OPENING.label+'.'};
- if(state.statusMode==='open'||environment!=='live')return {ok:true};
+ if(state.statusMode==='open'||!realHours)return {ok:true};
  const m=berlinMinutes(now);
  return m>=OPENING.open&&m<OPENING.lastOrder?{ok:true}:{ok:false,reason:'Online-Bestellungen sind '+OPENING.label+' möglich.'};
 }

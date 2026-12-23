@@ -56,7 +56,7 @@ function render(o){
   parts.push(h('ul',{className:'steps'},flow.map(([s,label],i)=>h('li',{className:i<idx?'done':i===idx?'now':''},label))));
  }
  parts.push(h('table',{},(o.items||[]).map(i=>h('tr',{},h('td',{},i.qty+'× '+i.name),h('td',{},euro(i.price*i.qty)))),o.fee?h('tr',{},h('td',{},'Liefergebühr'),h('td',{},euro(o.fee))):null,h('tr',{},h('td',{},h('strong',{},'Gesamt')),h('td',{},h('strong',{},euro(o.total))))));
- parts.push(h('p',{className:'muted'},'Bezahlung: bar '+(pickup?'bei Abholung':'beim Fahrer')+'.'));
+ parts.push(h('p',{className:'muted'},'Bezahlung: '+(o.paymentMethod==='paypal_qr'?'PayPal-QR':'bar')+' '+(pickup?'bei Abholung':'beim Fahrer')+(o.paymentReceived?' – bezahlt':'')+'.'));
  root.replaceChildren(...parts);
  if(['picked_up','delivered','rejected','delivery_failed'].includes(o.status))clearInterval(timer);
 }

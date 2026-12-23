@@ -3,13 +3,13 @@
 // wird der WhatsApp-Abschnitt im Warenkorb durch das Online-Formular ersetzt.
 // Fällt der Server aus oder steht der Schalter auf WhatsApp, bleibt alles wie bisher (WhatsApp-Bestellung).
 (()=>{'use strict';
-const API='/.netlify/functions/shop-api',QUOTE_API='/.netlify/functions/delivery-check';
+const API='/.netlify/functions/shop-api';
 const ORDER_KEY='nebu-order',PENDING_KEY='nebu-pending';
 let cfg=null,idMap=null,busy=false;
-const form={fulfillment:'pickup',email:'',address:'',bell:'',floor:''};
+const form={fulfillment:'pickup',payment:'bar',email:'',address:'',bell:'',floor:''};
 const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props)){if(k==='on')for(const [ev,fn] of Object.entries(v))e.addEventListener(ev,fn);else if(k==='style')e.setAttribute('style',v);else if(k in e)e[k]=v;else e.setAttribute(k,v)}for(const c of kids.flat())if(c!=null)e.append(c instanceof Node?c:document.createTextNode(String(c)));return e};
 const euroFmt=n=>Number(n).toFixed(2).replace('.',',')+' €';
-async function post(body,url=API){const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});let d={};try{d=await r.json()}catch{}return {ok:r.ok,status:r.status,data:d}}
+async function post(body){const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});let d={};try{d=await r.json()}catch{}return {ok:r.ok,status:r.status,data:d}}
 
 // Gleiche Bestellung = gleiche Kennung: Nach einem Verbindungsabbruch erzeugt „erneut versuchen“ keine zweite Bestellung.
 let pending=null;
@@ -33,6 +33,7 @@ async function init(){
  if(typeof window.renderCart!=='function')return;
  const original=window.renderCart;
  window.renderCart=function(){const out=original.apply(this,arguments);try{transform()}catch(e){console.warn('NEBU online',e&&e.message)}return out};
+ if(cfg.pickup===false&&cfg.delivery!==false)form.fulfillment='delivery';
  activeOrderBanner();
  try{window.renderCart()}catch{}
 }
@@ -45,26 +46,33 @@ function transform(){
  const prev=box.previousElementSibling;if(prev&&!prev.classList.contains('cart-total')&&prev.tagName==='DIV')prev.remove();
  const phone=box.querySelector('#customerPhone'),note=box.querySelector('#orderNote');
  if(note)note.placeholder='Sonderwünsche (z. B. ohne Wasabi)';
+ const payBtn=(value,label)=>h('button',{type:'button',className:'pickup-mode-button'+(form.payment===value?' active':''),'aria-pressed':String(form.payment===value),on:{click:()=>{form.payment=value;keep();window.renderCart()}}},label);
  const delivery=h('div',{id:'nebuDelivery',style:form.fulfillment==='delivery'?'':'display:none'},
   h('input',{id:'nebuAddress',type:'text',placeholder:'Straße, Hausnummer, PLZ *',autocomplete:'street-address',maxLength:150,value:form.address,on:{input:e=>form.address=e.target.value}}),
   h('input',{id:'nebuBell',type:'text',placeholder:'Name an der Klingel',maxLength:80,value:form.bell,on:{input:e=>form.bell=e.target.value}}),
   h('input',{id:'nebuFloor',type:'text',placeholder:'Etage',maxLength:30,value:form.floor,on:{input:e=>form.floor=e.target.value}}),
-  h('div',{className:'cart-notice'},'Lieferung bis 3 km Fahrstrecke (nicht in die Altstadt). Bis 1,5 km: 2,00 € Liefergebühr, Mindestbestellwert 30 €. Bis 3 km: 3,50 €, Mindestbestellwert 40 €.'));
- const modeBtn=(mode,label)=>h('button',{type:'button',className:'pickup-mode-button'+(form.fulfillment===mode?' active':''),on:{click:()=>{form.fulfillment=mode;window.renderCart()}}},label);
- const toggle=h('div',{className:'pickup-mode-toggle'},modeBtn('pickup','Abholung'),modeBtn('delivery','Lieferung'));
+  h('div',{className:'cart-notice'},'Lieferung bis 3 km Fahrstrecke (nicht in die Altstadt). Bis 1,5 km: 2,00 € Liefergebühr, Mindestbestellwert 30 €. Bis 3 km: 3,50 €, Mindestbestellwert 40 €. Lieferbestellungen ab 16:00 Uhr, letzte Ankunft 20:45 Uhr.'),
+  h('div',{className:'cart-notice'},'Zahlung beim Fahrer:'),
+  h('div',{className:'pickup-mode-toggle',id:'nebuPayment'},payBtn('bar','Bar'),payBtn('paypal_qr','PayPal-QR')));
+ const modeBtn=(mode,label)=>h('button',{type:'button',className:'pickup-mode-button'+(form.fulfillment===mode?' active':''),on:{click:()=>{form.fulfillment=mode;keep();window.renderCart()}}},label);
+ const toggle=h('div',{className:'pickup-mode-toggle'},cfg.pickup===false?null:modeBtn('pickup','Abholung'),cfg.delivery===false?null:modeBtn('delivery','Lieferung'));
+ if(cfg.delivery===false)form.fulfillment='pickup';
+ const nothing=cfg.pickup===false&&cfg.delivery===false;
  const email=h('input',{id:'nebuEmail',type:'email',placeholder:'E-Mail (optional)',autocomplete:'email',maxLength:254,value:form.email,on:{input:e=>form.email=e.target.value}});
  const honeypot=h('input',{id:'nebuWebsite',type:'text',tabIndex:-1,autocomplete:'off',style:'position:absolute;left:-9999px;width:1px;height:1px;opacity:0','aria-hidden':'true'});
  const msg=h('div',{id:'nebuMsg',className:'cart-notice',role:'alert',style:'color:#ffb3b3'});
- const closed=!cfg.accepting;
+ const closed=!cfg.accepting||nothing;
  const button=h('button',{type:'button',className:'whatsapp-button',id:'nebuSubmit',style:'background:var(--gold);color:black'+(closed?';opacity:.45':''),disabled:closed,on:{click:submit}},'Zahlungspflichtig bestellen');
  const info=h('div',{className:'cart-notice'},
-  'Bezahlung: bar bei Abholung bzw. beim Fahrer. Deine Abhol- bzw. Lieferzeit bestätigen wir direkt nach Annahme'+(cfg.prepTime?' (Zubereitung aktuell '+cfg.prepTime+')':'')+'. Den Status siehst du nach dem Absenden.');
+  (form.fulfillment==='delivery'?'Bezahlung: '+(form.payment==='bar'?'bar':'per PayPal-QR')+' beim Fahrer.':'Bezahlung: bar bei Abholung.')+' Deine Abhol- bzw. Lieferzeit bestätigen wir direkt nach Annahme'+(cfg.prepTime?' (Zubereitung aktuell '+cfg.prepTime+')':'')+'. Den Status siehst du nach dem Absenden.');
  const anchor=phone||box.firstChild;
  anchor.after(toggle,delivery,email);
  if(note)note.after(honeypot);else box.append(honeypot);
- box.append(...(closed?[h('div',{className:'cart-notice',style:'color:#ffb3b3'},cfg.reason||'Wir nehmen gerade keine Bestellungen an.')]:[]),button,msg,info);
+ box.append(...(closed?[h('div',{className:'cart-notice',style:'color:#ffb3b3'},cfg.reason||(nothing?'Abholung und Lieferung sind gerade nicht verfügbar.':'')||'Wir nehmen gerade keine Bestellungen an.')]:[]),button,msg,info);
 }
 
+// Name, Telefon und Wunsch überstehen das Umschalten von Abholung/Lieferung/Zahlart.
+function keep(){const v=['customerName','customerPhone','orderNote'].map(id=>[id,document.getElementById(id)?.value||'']);queueMicrotask(()=>{for(const [id,value] of v){const e=document.getElementById(id);if(e&&!e.value&&value){e.value=value;e.dispatchEvent(new Event('input',{bubbles:true}))}}})}
 function setMsg(text){const m=document.getElementById('nebuMsg');if(m)m.textContent=text||''}
 async function submit(){
  if(busy)return;
@@ -80,20 +88,20 @@ async function submit(){
  const total=entries.reduce((s,[,i])=>s+i.price*i.quantity,0);
  busy=true;const btn=document.getElementById('nebuSubmit');if(btn)btn.disabled=true;setMsg('');
  const release=()=>{busy=false;const b=document.getElementById('nebuSubmit');if(b){b.disabled=!cfg.accepting;b.textContent='Zahlungspflichtig bestellen'}};
- let fee=0;
+ let fee=0,arrival='';
  if(form.fulfillment==='delivery'){
   // Liefergebühr und Endpreis stehen fest, bevor zahlungspflichtig bestellt wird.
   if(btn)btn.textContent='Adresse wird geprüft …';
-  let q;try{q=await post({address:form.address.trim()},QUOTE_API)}catch{release();return setMsg('Keine Verbindung. Bitte erneut versuchen oder telefonisch bestellen.')}
-  const problem=!q.ok||typeof q.data.eligible!=='boolean'?(q.data.error||'Die Lieferadresse konnte gerade nicht geprüft werden.'):!q.data.eligible?q.data.message:total<q.data.minimum?'Mindestbestellwert für diese Adresse: '+euroFmt(q.data.minimum)+'.':'';
-  if(problem){release();return setMsg(problem+' Du kannst stattdessen „Abholung“ wählen.')}
-  fee=q.data.fee;
+  let q;try{q=await post({action:'quote',address:form.address.trim(),cart:lines,payment:form.payment})}catch{release();return setMsg('Keine Verbindung. Bitte erneut versuchen oder telefonisch bestellen.')}
+  const problem=!q.ok||typeof q.data.eligible!=='boolean'?(q.data.error||'Die Lieferadresse konnte gerade nicht geprüft werden.'):!q.data.eligible?q.data.message:'';
+  if(problem){release();return setMsg(problem+(q.data.offerPickup===false||cfg.pickup===false?'':' Du kannst stattdessen „Abholung“ wählen.'))}
+  fee=q.data.fee;arrival=new Date(q.data.arrival).toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'});
  }
- if(!window.confirm('Bitte kurz prüfen:\n\n'+(form.fulfillment==='delivery'?'Lieferung an: '+form.address.trim():'Abholung im Restaurant')+'\nName: '+customer+'\nTelefon: '+phone+'\nWarenwert: '+euroFmt(total)+(form.fulfillment==='delivery'?'\nLiefergebühr: '+euroFmt(fee):'')+'\nGesamt: '+euroFmt(total+fee)+'\n\nJetzt zahlungspflichtig bestellen?')){release();return}
+ if(!window.confirm('Bitte kurz prüfen:\n\n'+(form.fulfillment==='delivery'?'Lieferung an: '+form.address.trim():'Abholung im Restaurant')+'\nName: '+customer+'\nTelefon: '+phone+'\nWarenwert: '+euroFmt(total)+(form.fulfillment==='delivery'?'\nLiefergebühr: '+euroFmt(fee):'')+'\nGesamt: '+euroFmt(total+fee)+(form.fulfillment==='delivery'?'\nZahlung: '+(form.payment==='bar'?'bar':'PayPal-QR')+' beim Fahrer\nAnkunft voraussichtlich ab '+arrival+' Uhr (genaue Zeit nach Annahme)':'')+'\n\nJetzt zahlungspflichtig bestellen?')){release();return}
  if(btn)btn.textContent='Wird gesendet …';
  try{
   const body={action:'create',customer,phone,email:form.email.trim(),notes,fulfillment:form.fulfillment,cart:lines};
-  if(form.fulfillment==='delivery')Object.assign(body,{address:form.address.trim(),bell:form.bell.trim(),floor:form.floor.trim()});
+  if(form.fulfillment==='delivery')Object.assign(body,{payment:form.payment,address:form.address.trim(),bell:form.bell.trim(),floor:form.floor.trim()});
   const hp=val('nebuWebsite');if(hp)body.website=hp;
   Object.assign(body,await attemptFor(body));
   const r=await post(body);

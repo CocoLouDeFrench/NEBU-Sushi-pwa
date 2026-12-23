@@ -2,11 +2,11 @@
 // Immer (rein technisch, keine Bestelldaten): abgelaufene Kunden-Tokens, Push-Abos abgeschlossener Bestellungen,
 // alte Drosselungszähler und abgelaufene Sitzungen entfernen.
 // Nur wenn der Inhaber es in NEBU Control einschaltet: personenbezogene Daten abgeschlossener Bestellungen
-// nach der eingestellten Frist anonymisieren (Name, Telefon, E-Mail, Adresse, Klingel, Etage, Sonderwünsche).
+// nach der eingestellten Frist anonymisieren (Name, Telefon, E-Mail, Adresse, Klingel, Etage, Sonderwünsche, Strecke).
 // Artikel, Beträge, Zeiten, Status und Zahlungsprotokoll bleiben für Buchhaltung/Nachweise erhalten.
 import {tx,logError,getSetting,audit} from '../lib/core.mjs';
 export const config={schedule:'17 3 * * *'};
-export const PERSONAL_FIELDS=['customer','email','phone','address','bell','floor','notes','riskFlag'];
+export const PERSONAL_FIELDS=['customer','email','phone','address','bell','floor','notes','riskFlag','strecke'];
 export async function runRetention(db){
  const out={};
  out.tokens=(await db.query("UPDATE nebu_orders SET token_hash=NULL WHERE token_hash IS NOT NULL AND token_expires_at < now()")).rowCount;

@@ -9,7 +9,7 @@ const skip=!JSDOM&&'jsdom fehlt';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
 const build=env=>execFileSync(process.execPath,[path.join(ROOT,'scripts/build.mjs')],{env:{...process.env,NEBU_ENV:env},encoding:'utf8'});
 
-async function boot({config,createResponse,configFails=false,quote={eligible:true,fee:2,minimum:0,km:1},dropFirst=false}){
+async function boot({config,createResponse,configFails=false,quote={eligible:true,fee:2,minimum:0,km:1,arrival:'2026-12-23T17:42:00Z'},dropFirst=false}){
  build('test');
  const html=fs.readFileSync(path.join(ROOT,'dist/shop.html'),'utf8').replace('<script src="/nebu-online.js" defer></script>','');
  const addon=fs.readFileSync(path.join(ROOT,'dist/nebu-online.js'),'utf8');
@@ -20,7 +20,7 @@ async function boot({config,createResponse,configFails=false,quote={eligible:tru
   w.fetch=async(url,init={})=>{url=String(url);const body=init.body?JSON.parse(init.body):null;calls.push({url,body});
    const res=(s,o)=>new w.Response(JSON.stringify(o),{status:s,headers:{'content-type':'application/json'}});
    if(url.includes('shop-api')&&body.action==='config'){if(configFails)throw new TypeError('offline');return res(200,config)}
-   if(url.endsWith('delivery-check'))return res(200,quote);
+   if(url.includes('shop-api')&&body.action==='quote')return res(200,quote);
    if(url.includes('shop-api')&&body.action==='create'&&dropFirst){dropFirst=false;throw new TypeError('network')}
    if(url.includes('shop-api')&&body.action==='create')return res(...createResponse);
    if(url.endsWith('shop-product-map.json'))return new w.Response(map,{status:200});
@@ -94,9 +94,10 @@ test('delivery: fee and final total are shown before ordering; below minimum not
   t.d.getElementById('customerName').value='Ben';t.d.getElementById('customerPhone').value='0211 7654321';
   const a=t.d.getElementById('nebuAddress');a.value='Teststraße 1, 40479';a.dispatchEvent(new t.w.Event('input'));
   t.d.getElementById('nebuSubmit').click();await new Promise(r=>setTimeout(r,60));return t};
- const ok=await start({eligible:true,fee:3.5,minimum:0,km:2});
- assert.match(ok.calls.find(c=>c.url==='CONFIRM').text,/Liefergebühr: 3,50 €\nGesamt: 13,10 €/);
- const low=await start({eligible:true,fee:2,minimum:30,km:1});
+ const ok=await start({eligible:true,fee:3.5,minimum:0,km:2,arrival:'2026-12-23T17:42:00Z'});
+ assert.match(ok.calls.find(c=>c.url==='CONFIRM').text,/Liefergebühr: 3,50 €\nGesamt: 13,10 €\nZahlung: bar beim Fahrer\nAnkunft voraussichtlich ab 18:42 Uhr/);
+ assert.deepEqual(ok.calls.find(c=>c.body?.action==='quote').body,{action:'quote',address:'Teststraße 1, 40479',cart:[{id:'p001',qty:2}],payment:'bar'});
+ const low=await start({eligible:false,code:'MINDESTWERT',message:'Mindestbestellwert für diese Adresse: 30,00 €.',offerPickup:true});
  assert.match(low.d.getElementById('nebuMsg').textContent,/Mindestbestellwert.*30,00/);
  assert.ok(!low.calls.some(c=>c.url==='CONFIRM'||c.body?.action==='create'));assert.equal(low.d.getElementById('nebuSubmit').disabled,false);
 });

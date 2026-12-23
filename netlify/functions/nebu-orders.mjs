@@ -1,9 +1,11 @@
 // Mitarbeiter-API für NEBU Control (nur mit persönlicher Anmeldung).
-// GET: offene Bestellungen + abgeschlossene der letzten 24 Std. · POST update / inventory-update.
+// GET: offene Bestellungen + abgeschlossene der letzten 24 Std. + Fahrerplan · POST update / inventory-update / delivery-settings / driver-back.
 import {lookup} from './nebu-catalog.mjs';
 import {json,readJson,tx,pool,audit,logError,getSetting,setSetting,config} from '../lib/core.mjs';
 import {requireStaff} from '../lib/auth.mjs';
 import {rowToOrder,staffView,applyStaffUpdate,orderColumns,sendPush,CUSTOMER_MESSAGES,FINAL_STATES} from '../lib/orders.mjs';
+
+import {SWITCHES,clock,deliverySituation,planAcceptance,suggestEta,driverPlan} from '../lib/delivery.mjs';
 
 const UPDATE_FIELDS=new Set(['action','id','expectedVersion','status','eta','riskReviewed','cancelReason','paymentReceived','paymentReason']);
 
@@ -13,7 +15,10 @@ export default async req=>{
  try{
   if(req.method==='GET'){
    const r=await pool().query("SELECT * FROM nebu_orders WHERE closed_at IS NULL OR closed_at > now() - interval '24 hours' ORDER BY created_at DESC LIMIT 500");
-   return json({orders:r.rows.map(rowToOrder).map(staffView),printAgent:await getSetting('printAgent').catch(()=>null)||null,me:auth.staff,environment:config.environment});
+   const lage=await deliverySituation(pool());
+   const orders=r.rows.map(rowToOrder).map(staffView);
+   for(const o of orders)if(o.status==='new'&&o.fulfillment==='delivery')o.etaVorschlag=suggestEta(lage,o);
+   return json({orders,lieferung:{schalter:lage.schalter,plan:driverPlan(lage)},printAgent:await getSetting('printAgent').catch(()=>null)||null,me:auth.staff,environment:config.environment});
   }
   const {body,error}=await readJson(req);if(error)return error;
   if(body.action==='inventory-update'){
@@ -23,17 +28,33 @@ export default async req=>{
    await tx(async db=>{await setSetting(db,'disabledProducts',unique,auth.staff.name);await audit(db,{staff:auth.staff,action:'inventory',detail:{disabled:unique}})});
    return json({disabled:unique});
   }
+  if(body.action==='delivery-settings'){
+   const set=body.set;
+   if(!set||typeof set!=='object'||!Object.keys(set).length||Object.entries(set).some(([k,v])=>!SWITCHES.includes(k)||typeof v!=='boolean'))return json({error:'Ungültiger Schalter'},422);
+   return json({schalter:await tx(async db=>{
+    await db.query('SELECT pg_advisory_xact_lock(722022)');
+    const schalter={...await getSetting('lieferschalter',db),...set};
+    await setSetting(db,'lieferschalter',schalter,auth.staff.name);await audit(db,{staff:auth.staff,action:'delivery_settings',detail:set});return schalter;
+   })});
+  }
+  if(body.action==='driver-back')return await tx(async db=>{
+   await db.query('SELECT pg_advisory_xact_lock(722022)');
+   if((await db.query("SELECT 1 FROM nebu_orders WHERE status='enroute' AND fulfillment='delivery' LIMIT 1")).rows.length)return json({error:'Es sind noch Bestellungen unterwegs. Bitte zuerst als zugestellt oder fehlgeschlagen abschließen.'},409);
+   await setSetting(db,'fahrerZurueck',new Date(clock.now()).toISOString(),auth.staff.name);await audit(db,{staff:auth.staff,action:'driver_back'});return json({ok:true});
+  });
   if(body.action!=='update')return json({error:'Ungültige Aktion'},400);
   if(Object.keys(body).some(k=>!UPDATE_FIELDS.has(k)))return json({error:'Nicht erlaubte Bestelländerung'},422);
   if(typeof body.id!=='string'||body.id.length>40||!Number.isInteger(body.expectedVersion)||body.expectedVersion<0)return json({error:'Ungültige Bestellversion'},422);
   if(body.status!==undefined&&typeof body.status!=='string')return json({error:'Ungültiger Bestellstatus'},422);
   if(body.paymentReason!==undefined&&(typeof body.paymentReason!=='string'||body.paymentReason.length>300))return json({error:'Ungültige Begründung'},422);
   const out=await tx(async db=>{
+   const lage=body.status==='accepted'?await deliverySituation(db,{lock:true}):null; // Sperre vor der Bestellzeile
    const r=await db.query('SELECT * FROM nebu_orders WHERE id=$1 FOR UPDATE',[body.id]);
    if(!r.rows[0])return {status:404,body:{error:'Bestellung nicht gefunden'}};
    const res=applyStaffUpdate(rowToOrder(r.rows[0]),body,auth.staff);
    if(res.error)return {status:res.status,body:{error:res.error}};
    if(!res.changed)return {status:200,body:{order:staffView(res.order),unchanged:true,alreadyApplied:true}};
+   if(res.next==='accepted'&&res.order.fulfillment!=='pickup'){const problem=planAcceptance(lage,res.order);if(problem)return {status:409,body:problem}}
    const c=orderColumns(res.order);
    await db.query('UPDATE nebu_orders SET status=$2, version=$3, data=$4, kitchen_print=$5, updated_at=now(), closed_at=CASE WHEN $6 THEN COALESCE(closed_at,now()) ELSE NULL END WHERE id=$1',[c.id,c.status,c.version,JSON.stringify(c.data),c.kitchenPrint?JSON.stringify(c.kitchenPrint):null,c.closed]);
    const detail={};if(res.next)detail.status=res.next;if(res.next==='accepted')detail.eta=res.order.eta;if(typeof body.paymentReceived==='boolean')detail.paymentReceived=body.paymentReceived;if(res.next==='rejected')detail.reason=res.order.cancelReason;

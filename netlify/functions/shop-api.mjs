@@ -5,6 +5,7 @@ import {lookup} from './nebu-catalog.mjs';
 import {checkAddress} from './delivery-check.mjs';
 import {json,readJson,clientIp,sha256,tx,pool,rateLimited,logError,config,getSetting} from '../lib/core.mjs';
 import {shopState,acceptingNow} from '../lib/shop-state.mjs';
+import {PAYMENTS,clock,deliverySituation,checkNewDelivery} from '../lib/delivery.mjs';
 import {validatePhone,phoneKey,addressKey,newOrderId,newCustomerToken,tokenHash,rowToOrder,customerView,sendPush,staffSubscriptions,envLabel,CUSTOMER_TOKEN_HOURS} from '../lib/orders.mjs';
 
 const ORDER_ID=/^[TN][A-Z0-9]{6,20}$/;
@@ -16,10 +17,11 @@ export default async req=>{
  try{
   switch(body.action){
    case 'config':case 'inventory':{
-    const [mode,state,disabled]=await Promise.all([getSetting('orderingMode'),shopState(),disabledIds()]);
-    const open=acceptingNow(state,config.environment);
-    return json({orderingMode:mode,accepting:mode==='online'&&open.ok,reason:open.ok?null:open.reason,statusMode:state.statusMode,prepTime:state.prepTime,disabled},200,{'cache-control':'no-store'});
+    const [mode,state,disabled,schalter]=await Promise.all([getSetting('orderingMode'),shopState(),disabledIds(),getSetting('lieferschalter')]);
+    const open=acceptingNow(state,config.realHours,new Date(clock.now()));
+    return json({orderingMode:mode,accepting:mode==='online'&&open.ok,reason:open.ok?null:open.reason,statusMode:state.statusMode,prepTime:state.prepTime,disabled,pickup:schalter.abholung===true,delivery:schalter.lieferung===true},200,{'cache-control':'no-store'});
    }
+   case 'quote':return await quote(req,body);
    case 'create':return await create(req,body);
    case 'status':return await status(req,body);
    case 'push-register':return await pushRegister(req,body);
@@ -50,6 +52,36 @@ async function alreadyReceived(body){
  return json({order:customerView(rowToOrder(row)),token,alreadyReceived:true});
 }
 
+function checkCart(requested,disabled){
+ if(!Array.isArray(requested)||!requested.length||requested.length>76)return {error:'Bitte mindestens einen gültigen Artikel auswählen.',status:422};
+ if(requested.some(l=>disabled.includes(l?.id)))return {error:'Ein Artikel im Warenkorb ist inzwischen ausverkauft. Bitte Warenkorb aktualisieren.',status:409};
+ const seen=new Set();let subtotalCents=0;const items=[];
+ for(const line of requested){
+  if(!line||typeof line!=='object'||Object.keys(line).some(k=>!['id','qty'].includes(k)))return {error:'Ungültige Warenkorb-Daten',status:422};
+  const product=lookup.get(line.id);
+  if(!product||!Number.isInteger(line.qty)||line.qty<1||line.qty>30||seen.has(line.id))return {error:'Ungültiger Artikel oder Menge',status:422};
+  seen.add(line.id);subtotalCents+=product.cents*line.qty;items.push({name:product.name,price:product.cents/100,qty:line.qty});
+ }
+ if(subtotalCents>100000)return {error:'Bestellwert über 1.000 €: bitte telefonisch bestellen.',status:422};
+ return {items,subtotalCents};
+}
+
+// Vorabprüfung für die Kasse: Gebühr, Mindestwert, voraussichtliche Ankunft. Legt nichts an.
+async function quote(req,body){
+ if(!clientIp(req))return json({error:'Adressprüfung derzeit nicht verfügbar'},503);
+ if(await limited(req,'addr',[[15,900]]))return json({error:'Zu viele Adressprüfungen. Bitte kurz warten.'},429);
+ const checked=checkCart(body.cart,await disabledIds());if(checked.error)return json({error:checked.error},checked.status);
+ if(!Object.hasOwn(PAYMENTS,body.payment??'bar'))return json({error:'Ungültige Zahlart'},422);
+ const no=(code,message,offerPickup=true)=>json({eligible:false,code,message,offerPickup});
+ let q;try{q=await checkAddress(String(body.address||'').slice(0,150))}catch(e){return no('ADRESSE_UNKLAR',e.message)}
+ const lage=await deliverySituation(pool()),pickup=lage.schalter.abholung===true;
+ if(!q.eligible)return no(q.reason||'GEBIET_GESPERRT',q.message,pickup);
+ if(checked.subtotalCents<Math.round(q.minimum*100))return no('MINDESTWERT','Mindestbestellwert für diese Adresse: '+q.minimum.toFixed(2).replace('.',',')+' €.',pickup);
+ const r=checkNewDelivery(lage,{quote:q,warenwertCent:checked.subtotalCents,payment:body.payment??'bar'});
+ if(!r.ok)return no(r.code,r.text,r.abholungAnbieten);
+ return json({eligible:true,km:q.km,fee:q.fee,minimum:q.minimum,total:r.summeCent/100,arrival:new Date(r.ankunft).toISOString(),orderUntil:r.bestellschluss?new Date(r.bestellschluss).toISOString():null});
+}
+
 async function create(req,body){
  const trusted=config.testCustomerKey&&req.headers.get('x-nebu-test-key')===config.testCustomerKey;
  if(!trusted){
@@ -62,7 +94,7 @@ async function create(req,body){
  const known=await alreadyReceived(body);if(known)return known;
  if((await getSetting('orderingMode'))!=='online'&&config.environment==='live')return json({error:'Online-Bestellung ist gerade nicht aktiv. Bitte per WhatsApp oder telefonisch bestellen.',orderingMode:'whatsapp'},409);
  const state=await shopState();
- const open=acceptingNow(state,config.environment);
+ const open=acceptingNow(state,config.realHours,new Date(clock.now()));
  if(!open.ok)return json({error:open.reason,closed:true},409);
  const injected=PROTECTED.filter(f=>Object.prototype.hasOwnProperty.call(body,f));
  if(injected.length)return json({error:'Manipulierte Bestelldaten: Preis-, Liefer-, Zahlungs- und Statuswerte dürfen nicht vom Kunden vorgegeben werden.'},422);
@@ -70,24 +102,20 @@ async function create(req,body){
  const customer=String(body.customer||'').trim();if(!customer||customer.length>80)return json({error:'Bitte einen Namen mit maximal 80 Zeichen eingeben.'},422);
  const email=String(body.email||'').trim();if(email&&(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return json({error:'Bitte eine gültige E-Mail-Adresse eingeben oder das Feld leer lassen.'},422);
  const phone=String(body.phone||'').trim();const phoneError=validatePhone(phone);if(phoneError)return json({error:phoneError},422);
- const requested=body.cart;if(!Array.isArray(requested)||!requested.length||requested.length>76)return json({error:'Bitte mindestens einen gültigen Artikel auswählen.'},422);
- const disabled=await disabledIds(state);
- if(requested.some(l=>disabled.includes(l?.id)))return json({error:'Ein Artikel im Warenkorb ist inzwischen ausverkauft. Bitte Warenkorb aktualisieren.'},409);
- const seen=new Set();let subtotalCents=0;const items=[];
- for(const line of requested){
-  if(!line||typeof line!=='object'||Object.keys(line).some(k=>!['id','qty'].includes(k)))return json({error:'Ungültige Warenkorb-Daten'},422);
-  const product=lookup.get(line.id);
-  if(!product||!Number.isInteger(line.qty)||line.qty<1||line.qty>30||seen.has(line.id))return json({error:'Ungültiger Artikel oder Menge'},422);
-  seen.add(line.id);subtotalCents+=product.cents*line.qty;items.push({name:product.name,price:product.cents/100,qty:line.qty});
- }
- if(subtotalCents>100000)return json({error:'Bestellwert über 1.000 €: bitte telefonisch bestellen.'},422);
+ const checked=checkCart(body.cart,await disabledIds(state));if(checked.error)return json({error:checked.error},checked.status);
+ const {items,subtotalCents}=checked;
  const notes=String(body.notes||'').trim(),floor=String(body.floor||'').trim(),bell=String(body.bell||'').trim();
  if(notes.length>500||floor.length>30||bell.length>80)return json({error:'Sonderwünsche oder Adresszusätze sind zu lang.'},422);
  const fulfillment=body.fulfillment==='pickup'?'pickup':'delivery';let delivery=null;
+ const payment=body.payment??'bar';if(!Object.hasOwn(PAYMENTS,payment)||(fulfillment==='pickup'&&payment!=='bar'))return json({error:'Diese Zahlart ist nicht möglich.'},422);
+ if(fulfillment==='pickup'&&(await getSetting('lieferschalter')).abholung!==true)return json({error:'Abholung ist gerade nicht verfügbar.'},409);
  const address=fulfillment==='pickup'?'':String(body.address||'').slice(0,150);
  if(fulfillment==='delivery'){
   try{delivery=await checkAddress(address);if(!delivery.eligible)return json({error:delivery.message,offerPickup:true},422);if(subtotalCents<Math.round(delivery.minimum*100))return json({error:'Mindestbestellwert '+delivery.minimum.toFixed(2)+' €',offerPickup:true},422)}
   catch(e){return json({error:'Lieferadresse nicht verifizierbar: '+e.message,offerPickup:true},422)}
+  // Lieferregeln R2.2: Fahrer, Touren, letzte Ankunft
+  const r=checkNewDelivery(await deliverySituation(pool()),{quote:delivery,warenwertCent:subtotalCents,payment});
+  if(!r.ok)return json({error:r.text,code:r.code,offerPickup:r.abholungAnbieten},422);
  }
  const pk=phoneKey(phone),ak=fulfillment==='delivery'?addressKey(address):null;
  const fee=fulfillment==='pickup'?0:delivery.fee;
@@ -100,7 +128,7 @@ async function create(req,body){
   if(recent.phone>=2)reasons.push('Mindestens 3 Bestellungen mit derselben Telefonnummer innerhalb von 10 Minuten.');
   if(recent.addr>=2)reasons.push('Mindestens 3 Lieferbestellungen an dieselbe Adresse innerhalb von 10 Minuten.');
   const riskFlag=reasons.length?{level:'review',reason:reasons.join(' '),recentCount:Math.max(recent.phone,recent.addr)+1}:null;
-  const data={customer,email,phone,notes,floor:fulfillment==='delivery'?floor:'',bell:fulfillment==='delivery'?bell:'',riskFlag,address,items,subtotal:subtotalCents/100,fee,total:(subtotalCents+Math.round(fee*100))/100,routeKm:delivery?.km??null,paymentMethod:'cash',paymentReceived:false,reminderSentAt:null,eta:null};
+  const data={customer,email,phone,notes,floor:fulfillment==='delivery'?floor:'',bell:fulfillment==='delivery'?bell:'',riskFlag,address,items,subtotal:subtotalCents/100,fee,total:(subtotalCents+Math.round(fee*100))/100,routeKm:delivery?.km??null,...(delivery?{strecke:{meter:delivery.meter,fahrzeitMin:delivery.fahrzeitMin,rueckfahrtMin:delivery.rueckfahrtMin,strasse:delivery.strasse,stadtteil:delivery.stadtteil}}:{}),paymentMethod:PAYMENTS[payment],paymentReceived:false,reminderSentAt:null,eta:null};
   const th=await tokenHash(token);
   for(let attempt=0;attempt<5;attempt++){
    await db.query('SAVEPOINT ins');

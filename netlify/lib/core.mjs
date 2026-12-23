@@ -6,6 +6,8 @@ const env=name=>{try{return Netlify.env.get(name)||''}catch{return process.env[n
 export const config={
  get environment(){return env('NEBU_ENV')==='live'?'live':'test'},
  // Neue Namen; die alten NEBU_TEST_*-Namen gelten nur im Testprojekt weiter.
+ // Öffnungs- und Lieferzeiten gelten live immer; im Test nur mit NEBU_REAL_HOURS=1 (sonst jederzeit testbar).
+ get realHours(){return this.environment==='live'||env('NEBU_REAL_HOURS')==='1'},
  get sessionSecret(){return env('NEBU_SESSION_SECRET')||(this.environment==='test'?env('NEBU_TEST_SESSION_SECRET'):'')},
  get ownerSetupCode(){return env('NEBU_OWNER_SETUP_CODE')},
  get printAgentToken(){return env('NEBU_PRINT_AGENT_TOKEN')},
@@ -73,7 +75,9 @@ export async function audit(db,{staff,action,orderId=null,detail=null}){
 export const DEFAULT_SETTINGS={
  orderingMode:'whatsapp',          // 'online' = Shop bestellt über NEBU; 'whatsapp' = bisheriger Weg (Rückweg)
  retention:{enabled:false,personalDataDays:30},
- disabledProducts:[]
+ disabledProducts:[],
+ lieferschalter:{lieferung:true,abholung:true,fahrer:true,sammelfahrten:true},
+ fahrerZurueck:null
 };
 export async function getSetting(key,db=pool()){
  const r=await db.query('SELECT value FROM nebu_settings WHERE key=$1',[key]);
