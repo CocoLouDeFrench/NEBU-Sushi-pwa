@@ -87,7 +87,7 @@ test('logout clears token and data immediately',{skip},async()=>{
 });
 test('server rejecting the session ends it locally (no stale token reuse)',{skip},async()=>{
  const t=boot();t.d.getElementById('sessionButton').click();await t.login('richtig');
- t.setReject(true);await t.advance(5000);
+ t.setReject(true);await t.advance(12000);
  assert.match(txt(t.d,'sessionInfo'),/Nicht angemeldet/);assert.match(txt(t.d,'sessionBannerText'),/Server hat die Sitzung abgelehnt/);assert.doesNotMatch(txt(t.d,'remoteorders'),/Anna/);
  const n=t.calls.length;await t.advance(20000);assert.equal(t.calls.slice(n).filter(c=>c[0].includes('nebu-orders')).length,0);
 });

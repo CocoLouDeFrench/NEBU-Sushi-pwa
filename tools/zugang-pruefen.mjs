@@ -2,7 +2,7 @@
 //   node tools/zugang-pruefen.mjs https://TESTSEITE     (vorher: NEBU_ENV=test node scripts/build.mjs)
 import fs from 'node:fs';
 const basis=process.argv[2]?.replace(/\/$/,'');if(!basis){console.error('Adresse fehlt');process.exit(2)}
-const wurzel=new URL('../',import.meta.url),OFFEN=['/manifest.webmanifest','/customer.webmanifest','/icon.svg']; // nur Name und Symbol der App
+const wurzel=new URL('../',import.meta.url),OFFEN=['/manifest.webmanifest','/customer.webmanifest','/icon.svg','/icon-180.png','/icon-192.png','/icon-512.png']; // nur Name und Symbol der App
 const seiten=['/','/gibt-es-nicht.html',...fs.readdirSync(new URL('dist/',wurzel)).filter(f=>f!=='_headers').map(f=>'/'+f)].filter(p=>!OFFEN.includes(p));
 const funktionen=fs.readdirSync(new URL('netlify/functions/',wurzel)).map(f=>f.replace(/\.mjs$/,'')).filter(n=>!['order-reminders','order-retention','nebu-catalog'].includes(n)).flatMap(n=>[['GET','/.netlify/functions/'+n],['POST','/.netlify/functions/'+n]]);
 const alle=[...seiten.map(p=>['GET',p]),...funktionen,['GET','/api/menu-state'],['POST','/api/menu-state']];

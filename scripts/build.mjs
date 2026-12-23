@@ -55,7 +55,7 @@ if(ENV==='live'){
  for(const f of ['images','nebu-logo.png','robots.txt','sitemap.xml'])copy(f,f);
  copy('shop-addon/nebu-online.js','nebu-online.js');copy('shop-addon/bestellung.html','bestellung.html');
  copy('push-test/shop-product-map.json','shop-product-map.json');
- for(const f of ['index.html','manifest.webmanifest','sw.js','icon.svg'])copy('push-test/'+f,'control/'+f);
+ for(const f of ['index.html','manifest.webmanifest','sw.js','icon.svg','icon-180.png','icon-192.png','icon-512.png'])copy('push-test/'+f,'control/'+f);
  // NEBU Control live: Testhinweise anpassen
  // NEBU_ENV steht fest, daher sind Testbereiche schon vor der ersten Serverantwort ausgeblendet.
  const live=(file,...pairs)=>{let s=fs.readFileSync(path.join(OUT,file),'utf8');for(const [a,b] of pairs){if(!s.includes(a))throw Error(file+': Text für Live nicht gefunden: '+a);s=s.replace(a,()=>b)}write(file,s)};

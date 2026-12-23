@@ -26,7 +26,7 @@ const seite=(stand,falsch)=>new Response(`<!doctype html><html lang="de"><head><
 export async function schranke(req){
  const {pathname}=new URL(req.url);
  // Ohne Anmeldedaten vom Browser geladen, enthält nur Name und Symbol der App.
- if(['/manifest.webmanifest','/customer.webmanifest','/icon.svg'].includes(pathname)&&req.method==='GET')return;
+ if(['/manifest.webmanifest','/customer.webmanifest','/icon.svg','/icon-180.png','/icon-192.png','/icon-512.png'].includes(pathname)&&req.method==='GET')return;
  const stand=await zugang(req);
  if(pathname==='/zugang'&&req.method==='POST'&&stand!=='aus'){
   if(Number(req.headers.get('content-length')||0)>2000)return seite(stand,true);
