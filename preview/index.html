@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEBU Shop-Vorschau</title>
+<meta name="claude:search" content="Bedienbarer Testbereich für den NEBU Sushi Bestellshop: links bestellt man als Kunde (Abholung oder Lieferung), rechts nimmt das Personal in NEBU Control an, sieht den Fahrerplan und schließt ab. Läuft mit Testdaten und verstellbarer Uhrzeit komplett im Browser. Nichts wird echt bestellt, bezahlt oder gedruckt. Schwarz und Gold, zwei Ansichten nebeneinander, am Handy als Umschalter.">
+<style>
+:root{color-scheme:dark;--bg:#0f0f0f;--bar:#1b1b1b;--line:#383838;--ink:#f4f4f4;--soft:#b9b9b9;--gold:#f6c700}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+header{background:var(--gold);color:#111;display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:10px 16px}
+h1{font-size:20px;line-height:1.1;margin:0}
+header p{margin:0;font-size:14px}
+header time{font-weight:700;font-variant-numeric:tabular-nums}
+header button{margin-left:auto;background:#111;color:#fff;border-color:#111}
+button,select{min-height:44px;font:600 15px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;border-radius:10px;border:1px solid var(--line);background:#262626;color:var(--ink);padding:8px 14px}
+select{font-size:16px;font-weight:400;width:100%}
+button:focus-visible,select:focus-visible{outline:3px solid #6aa8ff;outline-offset:2px}
+button:disabled{opacity:.5}
+#help{flex:none;background:var(--bar);border-bottom:1px solid var(--line);padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px 24px;max-height:60dvh;overflow:auto}
+#help[hidden]{display:none}
+#help h2{font-size:16px;margin:0 0 6px}#help p{margin:6px 0 0;font-size:14px;color:var(--soft)}
+#help div div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+nav{display:none}
+main{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1px;background:var(--line);position:relative}
+.pane{background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr)}
+.pane h2{margin:0;font-size:14px;font-weight:600;padding:6px 16px;background:var(--bar);color:var(--soft)}
+iframe{width:100%;height:100%;border:0;background:#fff;display:block}
+#load{position:absolute;inset:0;background:var(--bg);display:grid;place-content:center;gap:12px;padding:24px;text-align:center}
+#load[hidden]{display:none}
+progress{width:min(320px,70vw);height:10px;accent-color:var(--gold);justify-self:center}
+@media(max-width:899px){
+ header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:8px 16px}
+ header button{grid-column:2;grid-row:1/4}
+ header p,header p.note{font-size:13px}
+ nav{display:grid;grid-template-columns:1fr 1fr;background:var(--bar)}
+ nav button{border:0;border-radius:0;background:none;color:var(--soft);border-bottom:3px solid transparent}
+ nav button[aria-pressed=true]{color:var(--ink);border-color:var(--gold)}
+ nav b{background:#d42626;color:#fff;border-radius:99px;padding:1px 8px;margin-left:6px;font-size:13px}
+ main{grid-template-columns:minmax(0,1fr)}.pane h2{display:none}.pane{grid-template-rows:minmax(0,1fr)}
+ main[data-view=shop] #paneControl,main[data-view=control] #paneShop{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+ <h1>NEBU Testbereich</h1>
+ <p>Testuhr <time id="clock">–</time></p>
+ <p class="note">Nichts wird echt bestellt, bezahlt oder gedruckt.</p>
+ <button id="toggleHelp" type="button" aria-expanded="false" aria-controls="help">Testhilfe</button>
+</header>
+<section id="help" hidden>
+ <div><h2>Als Kunde bestellen</h2>
+  <select id="who" aria-label="Testkunde"></select>
+  <div><button id="fill" type="button">Warenkorb und Daten einsetzen</button><button id="drop" type="button">Nächste Bestellung: Verbindung abbrechen</button></div>
+  <p>Entfernungen sind nachgestellt. Andere Adressen mit Hausnummer zählen als 2,1 km.</p></div>
+ <div><h2>Uhrzeit</h2>
+  <div><button type="button" data-plus="10">+10 Minuten</button><button type="button" data-plus="30">+30 Minuten</button></div>
+  <p>Lieferung wird ab 16:00 Uhr angenommen, letzte Ankunft ist 20:45 Uhr.</p></div>
+ <div><h2>Altbestellung</h2>
+  <div><button id="legacy" type="button">Ohne Rückfahrzeit anlegen</button></div>
+  <p>Legt eine angenommene Bestellung aus der Zeit vor R2.2 an. Der Fahrerplan schätzt die Rückfahrt.</p></div>
+ <div><h2>Zugänge</h2>
+  <p>NEBU Control ist als Inhaber „Chef“ angemeldet (PIN 482915). Mitarbeiterin: „Mia“, PIN 736251. Passwort für den Admin-Bereich im Shop: vorschau.</p></div>
+ <div><h2>Von vorn beginnen</h2>
+  <select id="startAt" aria-label="Startzeit"><option value="15:30">Um 15:30 Uhr (vor der Öffnung)</option><option value="18:30" selected>Um 18:30 Uhr (normaler Betrieb)</option><option value="19:55">Um 19:55 Uhr (kurz vor der letzten Lieferung)</option></select>
+  <div><button id="restart" type="button">Alles löschen und neu starten</button></div>
+  <p>Auch beim Neuladen der Seite beginnt der Test von vorn.</p></div>
+ <p id="helpMsg" role="status"></p>
+</section>
+<nav aria-label="Ansicht"><button type="button" data-view="shop" aria-pressed="true">Shop (Kunde)</button><button type="button" data-view="control" aria-pressed="false">NEBU Control <b id="badge" hidden></b></button></nav>
+<main data-view="shop">
+ <section class="pane" id="paneShop"><h2>Kunde: Shop und Bestellstatus</h2></section>
+ <section class="pane" id="paneControl"><h2>Personal: NEBU Control</h2></section>
+ <div id="load"><p id="loadText">Der Testserver startet …</p><progress id="bar" max="100" value="0"></progress></div>
+</main>
+<script>
+// Testuhr: muss vor dem Testserver stehen, damit Server und Datenbank dieselbe Zeit sehen.
+const clockState={off:0};
+{const Real=Date,now=()=>Real.now()+clockState.off;window.RealDate=Real;
+ window.Date=new Proxy(Real,{construct:(t,a)=>a.length?new t(...a):new t(now()),apply:()=>new Real(now()).toString(),get:(t,k)=>k==='now'?now:Reflect.get(t,k)})}
+</script>
+<script src="server.bundle.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),main=document.querySelector('main'),frames={};
+const CUSTOMERS=[
+ {label:'Abholung im Restaurant',name:'Anna Test',phone:'0211 5550110'},
+ {label:'Lieferung, 0,9 km: Nordstraße 40',name:'Ben Test',phone:'0211 5550120',address:'Nordstraße 40, 40477'},
+ {label:'Lieferung, 1,8 km: Münsterstraße 120',name:'Cem Test',phone:'0211 5550130',address:'Münsterstraße 120, 40476'},
+ {label:'Lieferung, 2,7 km: Rethelstraße 90',name:'Dana Test',phone:'0211 5550140',address:'Rethelstraße 90, 40237'},
+ {label:'Zu weit, 14 km: Benrather Schloßallee 100',name:'Emil Test',phone:'0211 5550150',address:'Benrather Schloßallee 100, 40597'},
+ {label:'Gesperrt, Altstadt: Bolkerstraße 10',name:'Fee Test',phone:'0211 5550160',address:'Bolkerstraße 10, 40213'}];
+CUSTOMERS.forEach((c,i)=>$('who').append(new Option(c.label,i)));$('who').value=1;
+const say=t=>{$('helpMsg').textContent=t};
+const showClock=()=>{$('clock').textContent=new Date().toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'})+' Uhr'};
+// Heutiger Tag, gewünschte Uhrzeit in Düsseldorf
+function setClock(hhmm){const p=t=>new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(t).split(':').reduce((h,m)=>h*60+Number(m),0);
+ const real=RealDate.now(),[h,m]=hhmm.split(':').map(Number);clockState.off=(h*60+m-p(real))*60000;showClock()}
+const post=(f,m)=>f?.contentWindow?.postMessage(m,'*');
+function open(id,src,store={}){frames[id]?.remove();const f=document.createElement('iframe');f.title=id==='shop'?'Shop':'NEBU Control';f.name=JSON.stringify({off:clockState.off,ls:store,ss:{}});f.src=src;frames[id]=f;$(id==='shop'?'paneShop':'paneControl').append(f)}
+function view(v){main.dataset.view=v;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===v)))}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>view(b.dataset.view));
+const help=on=>{$('help').hidden=!on;$('toggleHelp').setAttribute('aria-expanded',String(on))};
+$('toggleHelp').onclick=()=>help($('help').hidden);
+
+let ready;const started=new Promise(r=>{ready=r});
+window.addEventListener('message',async e=>{
+ const f=Object.values(frames).find(x=>x.contentWindow===e.source),m=e.data;if(!f||m?.nebu!=='request')return;
+ await started;let response;
+ try{response=await NebuServer.handle({path:String(m.path),method:String(m.method),headers:m.headers,body:m.body})}catch(x){console.error(x);response={status:500,body:'{"error":"Fehler im Testserver"}'}}
+ post(f,{nebu:'response',id:m.id,response});
+ if(f===frames.control&&m.method==='POST'&&String(m.path).includes('nebu-orders'))post(frames.shop,{nebu:'refresh'});
+});
+NebuServer.onNewOrders(n=>{$('badge').hidden=!n;$('badge').textContent=n});
+const launch=session=>{open('shop','shop.html');open('control','control.html',{'nebu-staff-device':JSON.stringify(session)})};
+
+$('fill').onclick=()=>{view('shop');post(frames.shop,{nebu:'fill',customer:CUSTOMERS[$('who').value]});help(false)};
+$('drop').onclick=()=>{NebuServer.dropNextOrder();say('Bei der nächsten Bestellung geht die Antwort verloren. Danach erneut bestellen: Es darf nur eine Bestellung ankommen.')};
+$('legacy').onclick=async()=>{const id=await NebuServer.addLegacy();view('control');say('Altbestellung #'+id+' angelegt. Sie steht unter Zubereitung und im Fahrerplan.')};
+document.querySelectorAll('[data-plus]').forEach(b=>b.onclick=()=>{clockState.off+=b.dataset.plus*60000;showClock();Object.values(frames).forEach(f=>post(f,{nebu:'time',off:clockState.off}));say('Die Testuhr steht auf '+$('clock').textContent+'.')});
+$('restart').onclick=async()=>{$('restart').disabled=true;setClock($('startAt').value);launch(await NebuServer.reset());$('restart').disabled=false;view('shop');say('Neu gestartet.')};
+
+const SIZES={'db/pglite.wasm':0,'db/initdb.wasm':0,'db/pglite.data':0};/*SIZES*/
+const total=Object.values(SIZES).reduce((a,b)=>a+b,0);let got=0;
+async function load(file){const r=await fetch(file);if(!r.ok)throw Error(file+' fehlt');const parts=[],rd=r.body.getReader();for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('bar').value=Math.min(95,got/total*95)}return new Blob(parts)}
+(async()=>{try{
+ setClock('18:30');setInterval(showClock,5000);
+ const [wasm,initdb,data]=await Promise.all(Object.keys(SIZES).map(load)),mod=async b=>WebAssembly.compile(await b.arrayBuffer());
+ $('loadText').textContent='Die Testdatenbank wird eingerichtet …';
+ const session=await NebuServer.start({wasm:await mod(wasm),initdb:await mod(initdb),data});
+ $('bar').value=100;ready();launch(session);$('load').hidden=true;
+}catch(e){console.error(e);$('bar').hidden=true;$('loadText').textContent='Der Testserver konnte nicht starten ('+e.message+'). Bitte die Seite neu laden.'}})();
+}
+</script>
+</body>
+</html>
