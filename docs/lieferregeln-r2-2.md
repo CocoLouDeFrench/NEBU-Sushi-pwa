@@ -18,6 +18,13 @@ Stand 23.12.2026, Branch `claude/nebu-r2-2-vorschau`. Nicht veröffentlicht.
 - `shop-api.mjs` Aktion `quote`: Gebühr, Ankunft und Endsumme vor dem Bestellen.
 - `nebu-orders.mjs` Aktionen `delivery-settings` und `driver-back`.
 
+## Selbstabholung (getrennt von der Lieferung)
+
+- Abholzeit 10–90 Minuten in 5-Minuten-Schritten, gewählt vom Personal bei der Annahme. Der Server prüft die Auswahl (`PICKUP_ETA_CHOICES` in `orders.mjs`).
+- Vorausgewählt ist die Zubereitungszeit aus dem Shop-Admin, aufgerundet auf die nächste wählbare Zeit.
+- Kundenseite, NEBU Control und Küchenbon zeigen dieselbe gespeicherte Uhrzeit (`deliveryDueAt`) und dieselben Minuten (`eta`).
+- Lieferzeiten bleiben eigenständig: 30–120 Minuten, Vorschlag aus dem Fahrerplan.
+
 ## Altbestellungen ohne Rückfahrzeit
 
 Bestellungen von vor R2.2 haben keine Rückfahrzeit, meist auch keine Hinfahrzeit. Ohne Wert gilt der Fahrer danach als nie zurück, und jede weitere Lieferung wäre gesperrt.

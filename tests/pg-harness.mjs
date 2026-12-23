@@ -2,6 +2,7 @@
 // Einmalig: npm i --no-save embedded-postgres pg jsdom@24
 import {mock} from 'node:test';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
@@ -17,7 +18,9 @@ mock.module('web-push',{defaultExport:{setVapidDetails(){},sendNotification:asyn
 mock.module(new URL('../netlify/functions/delivery-check.mjs',import.meta.url).href,{namedExports:{checkAddress:async a=>/außerhalb/.test(a)?{eligible:false,message:'Außerhalb des Liefergebiets'}:{eligible:true,minimum:15,fee:2.5,km:1.2,meter:1200,fahrzeitMin:5,rueckfahrtMin:6,strasse:'Teststraße',stadtteil:'Pempelfort'}}});
 
 const dir=fs.mkdtempSync(path.join('/tmp/pgdata','db-'));fs.chmodSync(dir,0o777);
-const port=50000+Math.floor(Math.random()*10000);
+// Freier Port unterhalb des Bereichs, aus dem das System Ports für ausgehende Verbindungen vergibt.
+const isFree=p=>new Promise(r=>{const s=net.createServer().once('error',()=>r(false)).listen(p,'127.0.0.1',()=>s.close(()=>r(true)))});
+let port;do port=20000+Math.floor(Math.random()*12000);while(!await isFree(port));
 const ep=new EmbeddedPostgres({databaseDir:path.join(dir,'data'),user:'postgres',password:'pw',port,persistent:false,onLog:()=>{},onError:()=>{}});
 await ep.initialise();await ep.start();
 export const db=new pg.Pool({host:'127.0.0.1',port,user:'postgres',password:'pw',database:'postgres',max:20});

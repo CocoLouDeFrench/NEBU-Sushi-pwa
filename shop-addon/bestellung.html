@@ -30,7 +30,7 @@ h1{font-size:24px;margin:8px 0}.muted{color:var(--muted);font-size:14px}.big{fon
 const root=document.getElementById('root');
 const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props))e[k]=v;for(const c of kids.flat())if(c!=null)e.append(c instanceof Node?c:document.createTextNode(String(c)));return e};
 const euro=n=>Number(n||0).toFixed(2).replace('.',',')+' €';
-const time=v=>v?new Date(v).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'';
+const time=v=>v?new Date(v).toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'}):'';
 let saved=null;try{saved=JSON.parse(localStorage.getItem('nebu-order')||'null')}catch{}
 if(!saved||!saved.id||!saved.token){root.replaceChildren(h('p',{},'Auf diesem Gerät ist keine aktuelle Bestellung gespeichert.'),h('p',{},h('a',{href:'/'},'Zum Shop')));return}
 let timer=null;
@@ -53,6 +53,7 @@ function render(o){
  else{
   if(o.status==='new')parts.push(h('p',{},'Wir haben deine Bestellung erhalten und bestätigen sie gleich. Diese Seite aktualisiert sich automatisch.'));
   if(o.deliveryDueAt&&!['picked_up','delivered'].includes(o.status))parts.push(h('p',{className:'big'},(pickup?'Abholbereit ca. ':'Lieferung ca. ')+time(o.deliveryDueAt)+' Uhr'));
+  if(pickup&&o.eta&&o.acceptedAt&&o.status!=='picked_up')parts.push(h('p',{className:'muted'},'Abholzeit: '+o.eta+' Minuten ab Annahme um '+time(o.acceptedAt)+' Uhr'));
   parts.push(h('ul',{className:'steps'},flow.map(([s,label],i)=>h('li',{className:i<idx?'done':i===idx?'now':''},label))));
  }
  parts.push(h('table',{},(o.items||[]).map(i=>h('tr',{},h('td',{},i.qty+'× '+i.name),h('td',{},euro(i.price*i.qty)))),o.fee?h('tr',{},h('td',{},'Liefergebühr'),h('td',{},euro(o.fee))):null,h('tr',{},h('td',{},h('strong',{},'Gesamt')),h('td',{},h('strong',{},euro(o.total))))));

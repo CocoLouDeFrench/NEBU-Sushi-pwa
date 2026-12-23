@@ -78,7 +78,7 @@ export async function deliverySituation(db,{lock=false}={}){
  const orders=rows.map(r=>({...r.data,id:r.id,status:r.status,fulfillment:r.fulfillment,createdAt:new Date(r.created_at).toISOString(),updatedAt:new Date(r.updated_at).toISOString()}));
  const [schalter,back,state]=[await getSetting('lieferschalter',db),await getSetting('fahrerZurueck',db),await shopState()];
  const jetzt=clock.now(),prepMin=prepMinutes(state.prepTime);
- return {jetzt,prepMin,schalter,orders,touren:toursFromOrders(orders,{jetzt,prepMin,backAt:ms(back)})};
+ return {jetzt,prepMin,prepBekannt:!state.unavailable,schalter,orders,touren:toursFromOrders(orders,{jetzt,prepMin,backAt:ms(back)})};
 }
 
 function check(lage,{id='neu',warenwertCent,zahlart,adresse,strecke,zugesagtBis,rules}){

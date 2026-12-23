@@ -6,6 +6,9 @@ const {default:admin}=await import('../netlify/functions/staff-admin.mjs');
 const {default:staffApi}=await import('../netlify/functions/nebu-orders.mjs');
 const {default:shop}=await import('../netlify/functions/shop-api.mjs');
 const {default:compat}=await import('../netlify/functions/demo-orders.mjs');
+const {ticketFor}=await import('../netlify/functions/kitchen-print.mjs');
+const {renderTicket}=await import('../print-agent/escpos.mjs');
+const {DELIVERY_ETA_CHOICES}=await import('../netlify/lib/delivery.mjs');
 before(migrate);after(shutdown);beforeEach(reset);
 
 const ITEM='p017';
@@ -86,6 +89,24 @@ test('accept: kitchen job queued, audit names the staff member, customer push se
  assert.equal(audit.staff_name,'Toto');assert.equal(audit.order_id,a.order.id);
  assert.ok(!JSON.stringify(audit.detail).includes('Anna'),'keine Kundendaten im Protokoll');
  assert.ok(pushes.some(p=>p.endpoint==='https://push.example/kunde'&&/angenommen/.test(p.payload.title)));
+});
+
+test('pickup time: 10–90 in steps of 5, current prep time preselected, same time for customer, kitchen ticket and push; delivery separate',async()=>{
+ const t=await staff(),pre=async p=>{shopAdmin.state={statusMode:'open',prepTime:p,soldOut:[]};return (await request(staffApi,{method:'GET',token:t})).abholung};
+ const wahl=[10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90];
+ for(const [text,min] of [['ca. 15 Minuten',15],['ca. 35 Minuten',35],['ca. 90 Minuten',90],['30–37 Min.',40],['5 Min.',10],['120 Minuten',90]])assert.deepEqual(await pre(text),{auswahl:wahl,vorauswahl:min,aktuell:true},text);
+ const a=await place();
+ for(const eta of [5,12,95,120,undefined])assert.equal((await upd(t,a.order.id,0,{status:'accepted',eta})).status,400,String(eta));
+ await request(shop,{body:{action:'push-register',orderId:a.order.id,token:a.token,subscription:{endpoint:'https://push.example/abholung',keys:{p256dh:'x',auth:'y'}}}});
+ const o=(await upd(t,a.order.id,0,{status:'accepted',eta:25})).order;
+ assert.equal(Date.parse(o.deliveryDueAt)-Date.parse(o.acceptedAt),25*60000);
+ const kunde=(await request(shop,{body:{action:'status',id:a.order.id,token:a.token}})).order,bon=ticketFor(o);
+ for(const k of ['eta','deliveryDueAt','acceptedAt'])assert.equal(kunde[k],bon[k],k);
+ const uhr=new Date(kunde.deliveryDueAt).toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'}),druck=renderTicket(bon).toString('latin1');
+ assert.ok(druck.includes('Abholung '+uhr+' Uhr')&&druck.includes('(25 Min. ab Annahme)'));
+ assert.ok(pushes.some(p=>p.endpoint==='https://push.example/abholung'&&p.payload.body.includes('Abholbereit ca. '+uhr+' Uhr')));
+ for(const eta of wahl){const b=await place();assert.equal((await upd(t,b.order.id,0,{status:'accepted',eta,riskReviewed:true})).status,200,String(eta))}
+ assert.deepEqual(DELIVERY_ETA_CHOICES,[30,45,60,75,90,105,120],'Lieferzeiten unverändert');
 });
 
 test('two devices accept at the same time: one wins, no double kitchen job',async()=>{

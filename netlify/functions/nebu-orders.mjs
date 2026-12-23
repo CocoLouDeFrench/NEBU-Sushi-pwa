@@ -3,7 +3,7 @@
 import {lookup} from './nebu-catalog.mjs';
 import {json,readJson,tx,pool,audit,logError,getSetting,setSetting,config} from '../lib/core.mjs';
 import {requireStaff} from '../lib/auth.mjs';
-import {rowToOrder,staffView,applyStaffUpdate,orderColumns,sendPush,CUSTOMER_MESSAGES,FINAL_STATES} from '../lib/orders.mjs';
+import {rowToOrder,staffView,applyStaffUpdate,orderColumns,sendPush,CUSTOMER_MESSAGES,FINAL_STATES,PICKUP_ETA_CHOICES,pickupPreset} from '../lib/orders.mjs';
 
 import {SWITCHES,clock,deliverySituation,planAcceptance,suggestEta,driverPlan} from '../lib/delivery.mjs';
 
@@ -18,7 +18,7 @@ export default async req=>{
    const lage=await deliverySituation(pool());
    const orders=r.rows.map(rowToOrder).map(staffView);
    for(const o of orders)if(o.status==='new'&&o.fulfillment==='delivery')o.etaVorschlag=suggestEta(lage,o);
-   return json({orders,lieferung:{schalter:lage.schalter,plan:driverPlan(lage)},printAgent:await getSetting('printAgent').catch(()=>null)||null,me:auth.staff,environment:config.environment});
+   return json({orders,abholung:{auswahl:PICKUP_ETA_CHOICES,vorauswahl:pickupPreset(lage.prepMin),aktuell:lage.prepBekannt},lieferung:{schalter:lage.schalter,plan:driverPlan(lage)},printAgent:await getSetting('printAgent').catch(()=>null)||null,me:auth.staff,environment:config.environment});
   }
   const {body,error}=await readJson(req);if(error)return error;
   if(body.action==='inventory-update'){

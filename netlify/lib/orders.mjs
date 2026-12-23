@@ -1,11 +1,14 @@
 // Bestelllogik (gemeinsam für öffentliche Shop-API und Mitarbeiter-API).
 import webpush from 'web-push';
 import {config,pool,sha256,logError} from './core.mjs';
-import {DELIVERY_ETA_CHOICES,clock} from './delivery.mjs';
+import {DELIVERY_ETA_CHOICES,clock,uhrzeit} from './delivery.mjs';
 
 export const FINAL_STATES=['picked_up','delivered','rejected','delivery_failed'];
 export const KITCHEN_STATES=['accepted','preparing'];
-export const ETA_CHOICES=[30,45,60,75];
+// Selbstabholung: 10–90 Minuten in 5-Minuten-Schritten. Lieferzeiten stehen getrennt in delivery.mjs.
+export const PICKUP_ETA_CHOICES=Array.from({length:17},(_,i)=>10+i*5);
+// Vorauswahl = aktuelle Zubereitungszeit aus dem Shop-Admin, auf die nächste wählbare Zeit aufgerundet.
+export const pickupPreset=prepMin=>PICKUP_ETA_CHOICES.find(n=>n>=prepMin)??PICKUP_ETA_CHOICES.at(-1);
 export const CUSTOMER_TOKEN_HOURS=48;
 
 export function validatePhone(value){const phone=String(value||'').trim();if(!/^\+?[0-9\s()\/-]+$/.test(phone))return 'Bitte nur Ziffern und übliche Telefonnummern-Zeichen eingeben.';const digits=phone.replace(/\D/g,'');if(digits.length<7||digits.length>15)return 'Bitte eine Telefonnummer mit 7 bis 15 Ziffern eingeben.';if(/^(\d)\1{6,}$/.test(digits)||/^(?:0123456789|1234567890|9876543210|0987654321)/.test(digits))return 'Diese Telefonnummer wirkt ungültig. Bitte überprüfe sie.';if(phone.startsWith('+')&&digits.startsWith('00'))return 'Bitte die Landesvorwahl nur einmal angeben.';if(digits.startsWith('49')){const local=digits.slice(2).replace(/^0/,'');if(!/^1[567]\d{8,9}$/.test(local)&&!/^\d{3,13}$/.test(local))return 'Bitte die deutsche Telefonnummer überprüfen.';}else if(digits.startsWith('0')&&!digits.startsWith('00')){if(!/^01[567]\d{8,9}$/.test(digits)&&!/^0[2-9]\d{5,13}$/.test(digits))return 'Bitte die deutsche Telefonnummer überprüfen.';}return ''}
@@ -49,7 +52,7 @@ export async function staffSubscriptions(){
 }
 export const envLabel=()=>config.environment==='live'?'':'Test-';
 
-export const CUSTOMER_MESSAGES=o=>({accepted:['Bestellung angenommen','Wir haben deine Bestellung bestätigt.'],preparing:['Zubereitung gestartet','Dein Sushi wird jetzt frisch zubereitet.'],ready:['Deine Bestellung ist fertig',o.fulfillment==='pickup'?'Dein Sushi ist zur Abholung bereit.':'Dein Sushi wartet auf unseren Fahrer.'],picked_up:['Bestellung abgeholt','Vielen Dank und guten Appetit!'],enroute:['Dein Fahrer ist unterwegs!','Dein Sushi ist auf dem Weg zu dir.'],delivered:['Deine Bestellung wurde zugestellt','Guten Appetit!'],delivery_failed:['Zustellung nicht abgeschlossen','Die Bestellung konnte nicht übergeben werden.'],rejected:['Bestellung leider abgelehnt','Deine '+(o.fulfillment==='pickup'?'Abholbestellung':'Lieferbestellung')+' kann leider nicht ausgeführt werden.'+(o.cancelReason?' Grund: '+o.cancelReason:'')]});
+export const CUSTOMER_MESSAGES=o=>({accepted:['Bestellung angenommen','Wir haben deine Bestellung bestätigt.'+(o.fulfillment==='pickup'&&o.deliveryDueAt?' Abholbereit ca. '+uhrzeit(o.deliveryDueAt)+' Uhr.':'')],preparing:['Zubereitung gestartet','Dein Sushi wird jetzt frisch zubereitet.'],ready:['Deine Bestellung ist fertig',o.fulfillment==='pickup'?'Dein Sushi ist zur Abholung bereit.':'Dein Sushi wartet auf unseren Fahrer.'],picked_up:['Bestellung abgeholt','Vielen Dank und guten Appetit!'],enroute:['Dein Fahrer ist unterwegs!','Dein Sushi ist auf dem Weg zu dir.'],delivered:['Deine Bestellung wurde zugestellt','Guten Appetit!'],delivery_failed:['Zustellung nicht abgeschlossen','Die Bestellung konnte nicht übergeben werden.'],rejected:['Bestellung leider abgelehnt','Deine '+(o.fulfillment==='pickup'?'Abholbestellung':'Lieferbestellung')+' kann leider nicht ausgeführt werden.'+(o.cancelReason?' Grund: '+o.cancelReason:'')]});
 
 export const transitionsFor=o=>({new:['accepted','rejected'],accepted:['preparing'],preparing:['ready'],ready:o.fulfillment==='pickup'?['picked_up']:['enroute'],picked_up:[],enroute:o.fulfillment==='pickup'?['picked_up']:['delivered','delivery_failed'],delivered:[],rejected:[],delivery_failed:[]});
 
@@ -72,7 +75,7 @@ export function applyStaffUpdate(o,body,staff){
  if(next==='accepted'&&o.riskFlag?.level==='review'&&body.riskReviewed!==true)return {error:'Auffälliges Bestellmuster: Bitte Bestellung prüfen und die Annahme ausdrücklich bestätigen.',status:409};
  const now=new Date(clock.now()).toISOString();
  if(next==='rejected'){const reason=String(body.cancelReason||'').trim();if(!reason||reason.length>300)return {error:'Bitte einen Ablehnungsgrund mit maximal 300 Zeichen angeben.',status:422};o.cancelReason=reason;o.cancelledAt=now}
- if(next==='accepted'){const eta=Number(body.eta);if(!(o.fulfillment==='pickup'?ETA_CHOICES:DELIVERY_ETA_CHOICES).includes(eta))return {error:'Ungültige Lieferzeit',status:400};o.eta=eta;o.acceptedAt=now;o.acceptedBy=staff.name;o.deliveryDueAt=new Date(Date.parse(now)+eta*60000).toISOString();if(!o.kitchenPrint)o.kitchenPrint={jobId:crypto.randomUUID(),status:'queued',queuedAt:now,attempts:0}}
+ if(next==='accepted'){const eta=Number(body.eta),pickup=o.fulfillment==='pickup';if(!(pickup?PICKUP_ETA_CHOICES:DELIVERY_ETA_CHOICES).includes(eta))return {error:pickup?'Ungültige Abholzeit':'Ungültige Lieferzeit',status:400};o.eta=eta;o.acceptedAt=now;o.acceptedBy=staff.name;o.deliveryDueAt=new Date(Date.parse(now)+eta*60000).toISOString();if(!o.kitchenPrint)o.kitchenPrint={jobId:crypto.randomUUID(),status:'queued',queuedAt:now,attempts:0}}
  if(next)o.status=next;
  if(next==='enroute')o.enrouteAt=now;
  if(['delivered','delivery_failed'].includes(next))o.tourEndeAt=now; // ab hier fährt der Fahrer weiter bzw. zurück
