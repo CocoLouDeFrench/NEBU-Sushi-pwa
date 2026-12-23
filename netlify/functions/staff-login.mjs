@@ -1,6 +1,6 @@
 // Anmeldung, Verlängerung und Abmeldung für persönliche Mitarbeiterzugänge.
 import {json,readJson,clientIp,sha256,tx,pool,rateLimited,audit,logError,config} from '../lib/core.mjs';
-import {nameKey,checkPin,dummyCheck,issueTokens,readToken,loadSession,SHIFT_SECONDS} from '../lib/auth.mjs';
+import {nameKey,checkPin,dummyCheck,issueTokens,readToken,loadSession,startSession} from '../lib/auth.mjs';
 import {mitZugang} from '../lib/zugang.mjs';
 
 const FAIL_LIMIT=5,LOCK_MINUTES=15;
@@ -31,11 +31,12 @@ export default mitZugang(async req=>{
   const codeOnly=body.codeOnly===true;
   if(!codeOnly&&(typeof body.name!=='string'||body.name.length>60))return generic();
   if(await rateLimited('login-ip:'+await sha256(ip),{limit:20,windowSeconds:900}))return json({error:'Zu viele Anmeldeversuche. Bitte in 15 Minuten erneut versuchen.'},429);
-  const device=String(body.device||'').replace(/[^\p{L}\p{N} .,()/-]/gu,'').slice(0,60)||null;
   const r=codeOnly
    ?await pool().query("SELECT id,name,role,pin_hash,active,failed_attempts,locked_until FROM nebu_staff WHERE role='owner' AND active=true LIMIT 2")
    :await pool().query('SELECT id,name,role,pin_hash,active,failed_attempts,locked_until FROM nebu_staff WHERE name_key=$1',[nameKey(body.name)]);
-  const st=codeOnly&&r.rows.length!==1?null:r.rows[0];
+  // Bei mehreren Inhabern ist nicht klar, wessen PIN gemeint ist.
+  if(codeOnly&&r.rows.length>1)return json({error:'Bitte mit Name und PIN anmelden.',nameNoetig:true},409);
+  const st=r.rows[0];
   if(!st||!st.active){await dummyCheck(body.pin);return generic()}
   if(st.locked_until&&new Date(st.locked_until)>new Date())return json({error:'Zu viele falsche PINs. Zugang für '+LOCK_MINUTES+' Minuten gesperrt.'},429);
   if(!await checkPin(body.pin,st.pin_hash)){
@@ -46,12 +47,7 @@ export default mitZugang(async req=>{
    });
    return generic();
   }
-  const session=await tx(async db=>{
-   await db.query('UPDATE nebu_staff SET failed_attempts=0, locked_until=NULL WHERE id=$1',[st.id]);
-   const s=await db.query("INSERT INTO nebu_staff_sessions (staff_id, expires_at, device, last_seen_at) VALUES ($1, now()+($2||' seconds')::interval, $3, now()) RETURNING id, expires_at",[st.id,String(SHIFT_SECONDS),device]);
-   await audit(db,{staff:st,action:'login',detail:{device}});
-   return s.rows[0];
-  });
+  const session=await tx(db=>startSession(db,st,body.device));
   return json(await issueTokens(session,st));
  }catch(e){logError('staff-login',e);return json({error:'Anmeldung vorübergehend nicht verfügbar'},503)}
 });

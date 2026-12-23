@@ -1,7 +1,8 @@
 {
   "dependencies": {
     "@netlify/blobs": "^8.1.0",
-    "web-push": "^3.6.7",
-    "@netlify/database": "^2.0.3"
+    "@netlify/database": "^2.0.3",
+    "@simplewebauthn/server": "14.2.1",
+    "web-push": "^3.6.7"
   }
 }

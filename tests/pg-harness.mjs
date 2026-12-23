@@ -8,7 +8,7 @@ import path from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
 
-export const env={NEBU_ENV:'test',NEBU_SESSION_SECRET:'test-only-session-secret-0123456789abcdef',NEBU_OWNER_SETUP_CODE:'setup-code-0123456789',NEBU_PRINT_AGENT_TOKEN:'test-only-print-agent-token-abcdefghijklmnopqrstuvwxyz',NEBU_VAPID_PUBLIC:'pub',NEBU_VAPID_PRIVATE:'priv',NEBU_TEST_ZUGANG:'test-zugang-0123456789'};
+export const env={NEBU_ENV:'test',NEBU_SESSION_SECRET:'test-only-session-secret-0123456789abcdef',NEBU_OWNER_SETUP_CODE:'setup-code-0123456789',NEBU_PRINT_AGENT_TOKEN:'test-only-print-agent-token-abcdefghijklmnopqrstuvwxyz',NEBU_VAPID_PUBLIC:'pub',NEBU_VAPID_PRIVATE:'priv',NEBU_TEST_ZUGANG:'test-zugang-0123456789',URL:'https://nebu.test'};
 globalThis.Netlify={env:{get:k=>env[k]}};
 export const pushes=[];
 // Bisheriger Shop-Admin (Blob nebu-sushi-state): im Test steuerbar.
@@ -34,7 +34,7 @@ time.set('18:00');
 const migrations=path.join(path.dirname(new URL(import.meta.url).pathname),'../netlify/database/migrations');
 export async function migrate(){for(const f of fs.readdirSync(migrations).sort())await db.query(fs.readFileSync(path.join(migrations,f),'utf8'))}
 export async function reset(){
- await db.query('TRUNCATE nebu_audit, nebu_rate_limits, nebu_push_subscriptions, nebu_settings, nebu_staff_sessions, nebu_staff, nebu_orders, nebu_day_counters CASCADE');
+ await db.query('TRUNCATE nebu_audit, nebu_rate_limits, nebu_push_subscriptions, nebu_settings, nebu_staff_sessions, nebu_passkeys, nebu_passkey_challenges, nebu_staff, nebu_orders, nebu_day_counters CASCADE');
  time.set('18:00');delete env.NEBU_REAL_HOURS;
  pushes.length=0;shopAdmin.state={statusMode:'open',prepTime:'ca. 35 Minuten',soldOut:[]};
 }

@@ -10,6 +10,14 @@ export const config={
  get realHours(){return this.environment==='live'||env('NEBU_REAL_HOURS')==='1'},
  get sessionSecret(){return env('NEBU_SESSION_SECRET')||(this.environment==='test'?env('NEBU_TEST_SESSION_SECRET'):'')},
  get ownerSetupCode(){return env('NEBU_OWNER_SETUP_CODE')},
+ // Nur im Testprojekt: einmaliger Wiederherstellungscode für den Inhaber, Form „CODE|ABLAUFZEIT“ (ISO).
+ get recoveryCode(){
+  if(this.environment!=='test')return '';
+  const [code,bis]=env('NEBU_TEST_WIEDERHERSTELLUNG').split('|');
+  return code.length>=16&&Date.parse(bis)>Date.now()?code:'';
+ },
+ // Eigene Adresse laut Netlify (nicht aus der Anfrage), Grundlage für Face ID.
+ get siteHost(){try{return new URL(env('URL')).hostname}catch{return ''}},
  get printAgentToken(){return env('NEBU_PRINT_AGENT_TOKEN')},
  get vapidPublic(){return env('NEBU_VAPID_PUBLIC')},
  get vapidPrivate(){return env('NEBU_VAPID_PRIVATE')},

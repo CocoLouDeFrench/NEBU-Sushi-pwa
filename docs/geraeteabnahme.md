@@ -25,6 +25,11 @@ Zugangsschutz: ein gemeinsamer Code vor allen Seiten (Edge-Funktion) und zusätz
 
 Der Druckdienst erreicht die geschützte Testseite nicht. Das ist gewollt, solange die Automatik aus ist.
 
+## Inhaber-PIN vergessen, Face ID
+- **Wiederherstellung (nur Testprojekt):** Variable `NEBU_TEST_WIEDERHERSTELLUNG` im Format `CODE|ABLAUFZEIT` setzen (Code mindestens 16 Zeichen, Zeit als ISO-Angabe) und die Testseite neu bereitstellen. Unter „Anmelden“, „PIN vergessen (Inhaber)“ legt der Inhaber selbst eine neue PIN fest. Der Code gilt einmal. Geändert werden nur PIN, Sitzungen und Face-ID-Geräte dieses Inhabers.
+- **Face ID:** nach der Anmeldung mit PIN „Einrichten“ antippen, je Gerät einmal. Die PIN bleibt als zweiter Weg. Auf dem Server liegt nur ein öffentlicher Schlüssel.
+- **Verlorenes Gerät:** unter „Team“ das Gerät abmelden und zusätzlich bei „Anmelden mit Face ID“ entfernen.
+
 ## Teil 3: Ablauf am Epson
 Datei mit genau einem erfundenen Bon erzeugen: `node tools/testbon.mjs NEBU-Testbon.html`. Sie nutzt die Bonvorlage aus NEBU Control, braucht kein Netz und legt keine Bestellung an.
 

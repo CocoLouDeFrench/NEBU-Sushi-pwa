@@ -1,13 +1,13 @@
 // Inhaber-Verwaltung: Erst-Einrichtung, Team (Name/PIN/Rolle/aktiv), Geräte-Sitzungen sperren,
 // Änderungsprotokoll, Einstellungen (Bestellweg online/WhatsApp, Löschfristen).
 import {json,readJson,clientIp,sha256,tx,pool,rateLimited,audit,logError,config,getSetting,setSetting} from '../lib/core.mjs';
-import {requireStaff,hashPin,validatePin,validateName,nameKey} from '../lib/auth.mjs';
+import {requireStaff,hashPin,validatePin,validateName,nameKey,startSession,issueTokens} from '../lib/auth.mjs';
 
 const equal=(a,b)=>{if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let v=0;for(let i=0;i<a.length;i++)v|=a.charCodeAt(i)^b.charCodeAt(i);return v===0};
 const UUID=/^[0-9a-f-]{36}$/i;
 import {FAELLIG} from './order-retention.mjs';
 import {mitZugang} from '../lib/zugang.mjs';
-const ACTIONS=['bootstrap','list','create','update','revoke','audit','settings','retention-preview','retention-hold'];
+const ACTIONS=['bootstrap','recover','list','create','update','revoke','audit','settings','retention-preview','retention-hold'];
 
 export default mitZugang(async req=>{
  if(req.method!=='POST')return json({error:'Methode nicht erlaubt'},405);
@@ -15,6 +15,7 @@ export default mitZugang(async req=>{
  if(!ACTIONS.includes(body.action))return json({error:'Ungültige Aktion'},400);
  try{
   if(body.action==='bootstrap')return await bootstrap(req,body);
+  if(body.action==='recover')return await recover(req,body);
   const auth=await requireStaff(req,{role:'owner'});if(auth.error)return auth.error;
   const me=auth.staff;
   switch(body.action){
@@ -51,6 +52,8 @@ export default mitZugang(async req=>{
      await db.query('UPDATE nebu_staff SET role=$2, active=$3, pin_hash=COALESCE($4,pin_hash), failed_attempts=CASE WHEN $4::text IS NULL THEN failed_attempts ELSE 0 END, locked_until=CASE WHEN $4::text IS NULL THEN locked_until ELSE NULL END, updated_at=now() WHERE id=$1',[cur.id,role,active,pinHash]);
      // Neue PIN, Deaktivierung oder Rollenwechsel: alle Geräte dieses Mitarbeiters abmelden.
      if(pinHash||!active||role!==cur.role)await db.query("UPDATE nebu_staff_sessions SET revoked_at=now(), revoked_reason='Zugang geändert' WHERE staff_id=$1 AND revoked_at IS NULL",[cur.id]);
+     // Neue PIN heißt oft: Handy verloren. Face ID muss danach neu eingerichtet werden.
+     if(pinHash)await db.query('DELETE FROM nebu_passkeys WHERE staff_id=$1',[cur.id]);
      await audit(db,{staff:me,action:'staff_update',detail:{name:cur.name,role,active,pinChanged:!!pinHash}});
      return json({ok:true});
     });
@@ -131,5 +134,33 @@ async function bootstrap(req,body){
   const r=await db.query("INSERT INTO nebu_staff (name,name_key,role,pin_hash) VALUES ($1,$2,'owner',$3) RETURNING id,name,role",[body.name.trim(),nameKey(body.name),pin]);
   await audit(db,{staff:r.rows[0],action:'owner_bootstrap'});
   return json({staff:r.rows[0]},201);
+ });
+}
+
+// Wiederherstellung des Inhaber-Zugangs, nur im Testprojekt: Der Code steht befristet in der Netlify-Variable
+// NEBU_TEST_WIEDERHERSTELLUNG und gilt genau einmal. Geändert werden nur PIN, Sitzungen und Face-ID-Geräte dieses
+// einen Inhabers. Bestellungen, Einstellungen und andere Zugänge bleiben, wie sie sind.
+async function recover(req,body){
+ const code=config.recoveryCode;
+ if(!code)return json({error:'Wiederherstellung ist nicht freigeschaltet oder abgelaufen.'},403);
+ const ip=clientIp(req);if(!ip)return json({error:'Nicht verfügbar'},503);
+ if(await rateLimited('recover:'+await sha256(ip),{limit:10,windowSeconds:3600})||await rateLimited('recover:alle',{limit:50,windowSeconds:3600}))return json({error:'Zu viele Versuche. Bitte in einer Stunde erneut versuchen.'},429);
+ const hash=await sha256('wiederherstellung:'+code);
+ if(!equal(await sha256('wiederherstellung:'+String(body.code||'').trim()),hash))return json({error:'Wiederherstellungscode falsch.'},403);
+ const pinError=validatePin(body.pin);if(pinError)return json({error:pinError},422);
+ const pin=await hashPin(body.pin);
+ return await tx(async db=>{
+  await db.query('LOCK TABLE nebu_staff IN EXCLUSIVE MODE');
+  if((await db.query("SELECT 1 FROM nebu_settings WHERE key='wiederherstellung' AND value->>'benutzt'=$1",[hash])).rowCount)return json({error:'Dieser Code wurde bereits benutzt.'},403);
+  const inhaber=(await db.query("SELECT id,name,role FROM nebu_staff WHERE role='owner' AND active ORDER BY created_at")).rows;
+  if(!inhaber.length)return json({error:'Es gibt keinen aktiven Inhaber-Zugang.'},409);
+  const st=inhaber.length===1?inhaber[0]:inhaber.find(x=>x.id===body.staffId);
+  if(!st)return json({error:'Es gibt mehrere Inhaber-Zugänge. Bitte deinen Namen auswählen.',inhaber:inhaber.map(({id,name})=>({id,name}))},409);
+  await db.query('UPDATE nebu_staff SET pin_hash=$2, updated_at=now() WHERE id=$1',[st.id,pin]);
+  await db.query("UPDATE nebu_staff_sessions SET revoked_at=now(), revoked_reason='Zugang wiederhergestellt' WHERE staff_id=$1 AND revoked_at IS NULL",[st.id]);
+  await db.query('DELETE FROM nebu_passkeys WHERE staff_id=$1',[st.id]);
+  await setSetting(db,'wiederherstellung',{benutzt:hash},st.name);
+  await audit(db,{staff:st,action:'owner_recovery'});
+  return json({...await issueTokens(await startSession(db,st,body.device),st),nameNoetig:inhaber.length>1});
  });
 }

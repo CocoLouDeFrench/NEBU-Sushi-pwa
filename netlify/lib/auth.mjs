@@ -1,5 +1,5 @@
 // Persönliche Mitarbeiterzugänge: Name + PIN, serverseitige Sitzungen (sperrbar), signierte Kurzzeit-Tokens.
-import {config,pool,json,sha256} from './core.mjs';
+import {config,pool,json,sha256,audit} from './core.mjs';
 
 export const SHIFT_SECONDS=12*3600;      // Sitzung (Schicht) endet spätestens 12 Std. nach Anmeldung
 export const ACCESS_SECONDS=30*60;       // Zugangstoken, wird automatisch erneuert
@@ -59,6 +59,15 @@ export async function issueTokens(session,staff){
  const access=await makeToken({v:2,typ:'access',sid:session.id,uid:staff.id,iat:now,exp:Math.min(now+ACCESS_SECONDS,exp)});
  const refresh=await makeToken({v:2,typ:'refresh',sid:session.id,uid:staff.id,iat:now,exp});
  return {token:access,expiresInSeconds:Math.min(ACCESS_SECONDS,exp-now),refreshToken:refresh,sessionEndsAt:new Date(exp*1000).toISOString(),staff:{name:staff.name,role:staff.role}};
+}
+
+// ---------- Sitzung beginnen ----------
+export const cleanDevice=v=>String(v||'').replace(/[^\p{L}\p{N} .,()/-]/gu,'').slice(0,60)||null;
+export async function startSession(db,staff,device,detail={}){
+ await db.query('UPDATE nebu_staff SET failed_attempts=0, locked_until=NULL WHERE id=$1',[staff.id]);
+ const s=await db.query("INSERT INTO nebu_staff_sessions (staff_id, expires_at, device, last_seen_at) VALUES ($1, now()+($2||' seconds')::interval, $3, now()) RETURNING id, expires_at",[staff.id,String(SHIFT_SECONDS),cleanDevice(device)]);
+ await audit(db,{staff,action:'login',detail:{device:cleanDevice(device),...detail}});
+ return s.rows[0];
 }
 
 // ---------- Sitzung prüfen ----------
