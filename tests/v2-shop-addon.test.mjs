@@ -2,6 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import {ladeBetreiber} from '../scripts/rechtstexte.mjs';
+import {ladeAllergene,allergeneScript,allergeneSeite} from '../scripts/allergene.mjs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 let JSDOM;try{({JSDOM}=await import('jsdom'))}catch{}
@@ -58,10 +61,24 @@ test('shop opened before opening time unlocks without reload, input is kept',{sk
 
 test('legal pages: linked from shop and status page, gaps are marked, live build stops while anything is open',()=>{
  build('test');const read=f=>fs.readFileSync(path.join(ROOT,'dist',f),'utf8');
- for(const f of ['shop.html','bestellung.html'])for(const l of ['/impressum.html','/datenschutz.html','tel:+4915730642210'])assert.ok(read(f).includes('href="'+l+'"'),f+' '+l);
- const felder=JSON.parse(fs.readFileSync(path.join(ROOT,'shop-addon/betreiber.json'),'utf8')).felder,offen=Object.values(felder).some(x=>x.status!=='ok');
+ for(const f of ['shop.html','bestellung.html'])for(const l of ['/impressum.html','/datenschutz.html',...(f==='shop.html'?['/allergene.html']:[]),'tel:+4915730642210'])assert.ok(read(f).includes('href="'+l+'"'),f+' '+l);
+ const felder=ladeBetreiber(null,{}),offen=Object.values(felder).some(x=>x.status!=='ok');
  assert.equal(/<mark>/.test(read('impressum.html')+read('datenschutz.html')),offen);
+ assert.equal(felder.inhaber.wert,'','Name des Inhabers steht nicht im öffentlichen Repository');
+ build('test',{NEBU_INHABER:' Erika <Muster> '});assert.match(read('impressum.html'),/Einzelunternehmen, Inhaber: Erika &lt;Muster&gt;<br>/);assert.match(read('datenschutz.html'),/Inhaber: Erika &lt;Muster&gt;,/);
  if(offen)assert.throws(()=>build('live',{NEBU_ENTWURF:''}),/Live-Build gestoppt/);else assert.doesNotThrow(()=>build('live',{NEBU_ENTWURF:''}));
+});
+
+test('allergens: unchecked dishes never look allergen-free, checked data is shown in product window and overview',async()=>{
+ const datei=path.join(os.tmpdir(),'nebu-allergene-'+process.pid+'.json'),lade=g=>{fs.writeFileSync(datei,JSON.stringify({gerichte:g}));return ladeAllergene(datei)};
+ const d=lade({p015:{a:['A','D'],z:['1'],getreide:'Weizen',spuren:'Sesam'},p012:{a:[],z:[]}});
+ assert.throws(()=>lade({p015:{a:['A'],z:[]}}),/Getreideart fehlt/);assert.throws(()=>lade({p015:{a:['Q'],z:[]}}),/Kürzel/);assert.throws(()=>lade({p999:{a:[],z:[]}}),/unbekannt/);fs.unlinkSync(datei);
+ const dom=new JSDOM('<div id="productModal"></div>',{runScripts:'outside-only'});dom.window.openProductModal=(c,n)=>{dom.window.document.getElementById('productModal').innerHTML='<p class="modal-description">'+n+'</p>'};
+ dom.window.eval(allergeneScript(d));const text=(c,n)=>{dom.window.openProductModal(c,n);return dom.window.document.getElementById('nebuAllergene')?.textContent||''};
+ assert.equal(text('Maki','Sake Maki'),'Allergene: Glutenhaltiges Getreide (Weizen), FischZusatzstoffe: mit FarbstoffKann Spuren enthalten von: Sesam');
+ assert.match(text('Sashimi','Sake Sashimi (6 Stück)'),/^Allergene: keine kennzeichnungspflichtigen/);
+ assert.match(text('Maki','Kappa Maki'),/folgen.*vor der Bestellung nach/);assert.equal(text('Extras','Stäbchen'),'');
+ const s=allergeneSeite(ladeBetreiber(null,{}),d);assert.match(s,/73 von 75/);assert.match(s,/Kappa Maki<\/strong><br>Angaben folgen/);
 });
 
 test('live build: NEBU Control shows no test wording, status page links the shop WhatsApp number',{skip},()=>{

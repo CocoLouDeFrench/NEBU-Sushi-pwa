@@ -26,11 +26,11 @@ Stand: 2026-11-19. Ziel: Kunden bestellen auf shop.nebusushi.com, das Team nimmt
 
 ## Pflichtpunkte vor der Freischaltung (deine Entscheidung / Zuarbeit)
 1. **Impressum, Datenschutz, Kontakt:** Seiten und Fußzeile sind eingebaut, der bisherige Shop enthielt selbst keine Texte. Firma, Anschrift, Telefon und E-Mail stammen aus dem Impressum von www.nebusushi.com (23.12.2026). Die Datenschutzerklärung dort nennt weder Online-Bestellung noch Netlify, Adressprüfung oder WhatsApp, deshalb hat der Shop einen eigenen Entwurf. Alle Angaben stehen in `shop-addon/betreiber.json`. Offene Angaben erscheinen gelb markiert, und der Live-Build bricht ab, solange nicht jede Angabe auf `ok` steht. Den Datenschutztext vor dem Start rechtlich prüfen lassen.
-2. **Löschfrist** festlegen (ggf. Steuerberater) und in NEBU Control einschalten.
+2. **Löschfrist:** Entwurf 30 Tage nach Abschluss, noch ausgeschaltet. Einschalten in NEBU Control → 👥 → „Datenschutz: Löschfrist“, sobald die Steuerberatung zugestimmt hat. Entfernt werden nur Kontaktdaten, Sonderwünsche und Strecke. Artikel, Beträge, Zeiten und Zahlungsangaben bleiben. Mit der Steuerberatung klären: Buchungsbelege acht Jahre, Geschäftsbriefe sechs Jahre (§ 147 AO). Muss eine Bestellung mit Namen aufbewahrt werden (Rechnung auf Namen, offene Reklamation), stellt der Inhaber sie dort über die Bestellnummer zurück.
 3. **AVV mit Netlify** prüfen/abschließen.
 4. **Adressprüfung für Lieferung:** nutzt die öffentlichen Dienste OpenStreetMap-Nominatim und OSRM-Demo-Server. Für geringe Mengen geeignet, aber ohne Verfügbarkeitszusage. Alternative später: eigener Kartendienst-Schlüssel.
 5. **Zeitaufschlag für Fahrten** in NEBU Control → 👥 → „Lieferung: Zeitaufschlag“ einstellen. Voreinstellung im Betrieb: 0 Minuten. In der privaten Vorschau gelten 3 Minuten hin und 3 zurück.
-6. **Allergene und Zusatzstoffe** je Gericht ergänzen. Im Shop stehen bisher keine.
+6. **Allergene und Zusatzstoffe:** Leere Liste mit `python3 tools/allergene-liste.py export LISTE.xlsx` erzeugen, ausgefüllt mit `import LISTE.xlsx` übernehmen. Ungeprüfte Gerichte zeigen „Angaben folgen“, und der Live-Build bleibt gesperrt, bis alle 75 Artikel geprüft sind. Bezeichnungen der Zusatzstoffe vorher mit der Lebensmittelüberwachung abgleichen.
 7. Live-Werte in Netlify eintragen, Datenbank im Live-Projekt aktivieren (Anleitung unten).
 
 ## Live-Konfiguration (getrennt von Test)
@@ -39,6 +39,7 @@ Im Live-Netlify-Projekt (shop.nebusushi.com) eigene Werte – **nie** die Testwe
 | Variable | Zweck |
 |---|---|
 | `NEBU_ENV=live` | schaltet Live-Verhalten (keine Test-Schlüssel, Bestellnummern „N…“) |
+| `NEBU_INHABER` | Vor- und Nachname für Impressum und Datenschutz, steht bewusst nicht im Repository. Wird beim Build gelesen |
 | `NEBU_SESSION_SECRET` | signiert Mitarbeiter-Sitzungen (≥ 32 Zeichen, zufällig) |
 | `NEBU_OWNER_SETUP_CODE` | einmalige Ersteinrichtung des Inhaber-Zugangs; danach löschen |
 | `NEBU_PRINT_AGENT_TOKEN` | eigener Token für den Live-Druckdienst |

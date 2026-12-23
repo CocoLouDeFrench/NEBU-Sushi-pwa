@@ -5,7 +5,8 @@ import {requireStaff,hashPin,validatePin,validateName,nameKey} from '../lib/auth
 
 const equal=(a,b)=>{if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let v=0;for(let i=0;i<a.length;i++)v|=a.charCodeAt(i)^b.charCodeAt(i);return v===0};
 const UUID=/^[0-9a-f-]{36}$/i;
-const ACTIONS=['bootstrap','list','create','update','revoke','audit','settings','retention-preview'];
+import {FAELLIG} from './order-retention.mjs';
+const ACTIONS=['bootstrap','list','create','update','revoke','audit','settings','retention-preview','retention-hold'];
 
 export default async req=>{
  if(req.method!=='POST')return json({error:'Methode nicht erlaubt'},405);
@@ -83,8 +84,25 @@ export default async req=>{
    }
    case 'retention-preview':{
     const ret=await getSetting('retention');
-    const r=await pool().query("SELECT count(*)::int AS n FROM nebu_orders WHERE closed_at IS NOT NULL AND anonymized_at IS NULL AND closed_at < now() - ($1||' days')::interval",[String(ret.personalDataDays)]);
-    return json({due:r.rows[0].n,retention:ret});
+    const r=await pool().query('SELECT count(*)::int AS n FROM nebu_orders WHERE '+FAELLIG,[String(ret.personalDataDays)]);
+    const held=await pool().query("SELECT id, data->'aufbewahrung' AS a FROM nebu_orders WHERE data ? 'aufbewahrung' AND anonymized_at IS NULL ORDER BY created_at DESC LIMIT 200");
+    return json({due:r.rows[0].n,retention:ret,zurueckgestellt:held.rows.map(x=>({id:x.id,grund:x.a.grund,bis:x.a.bis}))});
+   }
+   // Kundendaten einer Bestellung länger behalten: 'rechnung' (Buchungsbeleg, 8 Jahre ab Jahresende) oder 'reklamation' (bis zur Aufhebung). grund null hebt auf.
+   case 'retention-hold':{
+    const id=String(body.id||'').trim().replace(/^#/,'').toUpperCase(),grund=body.grund;
+    if(!id||id.length>40||!(grund===null||['rechnung','reklamation'].includes(grund)))return json({error:'Bitte Bestellnummer und Grund angeben.'},422);
+    return await tx(async db=>{
+     const o=(await db.query('SELECT created_at,anonymized_at FROM nebu_orders WHERE id=$1 FOR UPDATE',[id])).rows[0];
+     if(!o)return json({error:'Bestellung nicht gefunden'},404);
+     if(o.anonymized_at)return json({error:'Die Kundendaten dieser Bestellung sind bereits entfernt.'},409);
+     const jahr=Number(new Date(o.created_at).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',year:'numeric'}).replace(/\D/g,''));
+     const wert=grund&&{grund,bis:grund==='rechnung'?(jahr+9)+'-01-01T00:00:00+01:00':null};
+     if(wert)await db.query("UPDATE nebu_orders SET data=data || jsonb_build_object('aufbewahrung',$2::jsonb) WHERE id=$1",[id,JSON.stringify(wert)]);
+     else await db.query("UPDATE nebu_orders SET data=data - 'aufbewahrung' WHERE id=$1",[id]);
+     await audit(db,{staff:me,action:wert?'retention_hold':'retention_release',orderId:id,detail:wert||null});
+     return json({id,aufbewahrung:wert||null});
+    });
    }
   }
  }catch(e){logError('staff-admin '+body.action,e);return json({error:'Serverfehler'},500)}

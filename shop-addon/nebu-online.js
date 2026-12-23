@@ -82,7 +82,7 @@ function transform(){
  const closed=closedNow();
  const button=h('button',{type:'button',className:'whatsapp-button',id:'nebuSubmit',style:'background:var(--gold);color:black'+(closed?';opacity:.45':''),disabled:closed,on:{click:submit}},'Zahlungspflichtig bestellen');
  const info=h('div',{className:'cart-notice'},
-  (form.fulfillment==='delivery'?'Bezahlung: '+(form.payment==='bar'?'bar':'per PayPal-QR')+' beim Fahrer.':'Bezahlung: bar bei Abholung.')+' Deine Abhol- bzw. Lieferzeit bestätigen wir direkt nach Annahme'+(cfg.prepTime?' (Zubereitung aktuell '+cfg.prepTime+')':'')+'. Den Status siehst du nach dem Absenden. Preise inkl. MwSt. ',h('a',{href:'/datenschutz.html',style:'color:var(--gold)'},'Datenschutz'),' · Fragen? ',h('a',{href:'tel:+4915730642210',style:'color:var(--gold)'},PHONE));
+  (form.fulfillment==='delivery'?'Bezahlung: '+(form.payment==='bar'?'bar':'per PayPal-QR')+' beim Fahrer.':'Bezahlung: bar bei Abholung.')+' Deine Abhol- bzw. Lieferzeit bestätigen wir direkt nach Annahme'+(cfg.prepTime?' (Zubereitung aktuell '+cfg.prepTime+')':'')+'. Den Status siehst du nach dem Absenden. Preise inkl. MwSt. ',h('a',{href:'/datenschutz.html',style:'color:var(--gold)'},'Datenschutz'),' · ',h('a',{href:'/allergene.html',style:'color:var(--gold)'},'Allergene und Zusatzstoffe'),' · Fragen? ',h('a',{href:'tel:+4915730642210',style:'color:var(--gold)'},PHONE));
  const anchor=phone||box.firstChild;
  anchor.after(toggle,delivery,email);
  if(note)note.after(honeypot);else box.append(honeypot);

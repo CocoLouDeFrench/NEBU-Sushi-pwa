@@ -7,6 +7,7 @@ import {createRequire} from 'node:module';
 import esbuild from 'esbuild';
 import sharp from 'sharp';
 import {ladeBetreiber,impressum,datenschutz,fusszeile} from '../scripts/rechtstexte.mjs';
+import {ladeAllergene,allergeneScript,allergeneSeite} from '../scripts/allergene.mjs';
 import {ladePlanung} from './fahrzeiten.mjs';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),OUT=path.join(ROOT,'dist-preview');
 const r=p=>path.join(ROOT,p),read=p=>fs.readFileSync(r(p),'utf8'),write=(p,c)=>{fs.mkdirSync(path.dirname(path.join(OUT,p)),{recursive:true});fs.writeFileSync(path.join(OUT,p),c)};
@@ -15,7 +16,7 @@ const once=(s,a,b)=>{if(s.split(a).length!==2)throw Error('Stelle nicht eindeuti
 
 // Dialoge laufen im Rahmen asynchron, sonst bleibt der Quelltext der Seiten unverändert.
 const dialogs=s=>s.replace(/(?<![\w.])(?:window\.)?(confirm|prompt)\(/g,'await nebuAsk.$1(').replace(/(?<![\w.])(?:window\.)?alert\(/g,'nebuAsk.alert(');
-const paths=s=>s.replace(/(['"])\/(bestellung|impressum|datenschutz)\.html/g,'$1$2.html').replace(/href(=|:)(["'])\/\2/g,'href$1$2shop.html$2');
+const paths=s=>s.replace(/(['"])\/(bestellung|impressum|datenschutz|allergene)\.html/g,'$1$2.html').replace(/href(=|:)(["'])\/\2/g,'href$1$2shop.html$2');
 const frame='<script src="frame.js"></script>';
 function page(name,html){
  html=paths(html).replace(/<link[^>]+rel="manifest"[^>]*>/g,'').replace(/<head>/i,'<head>'+frame);
@@ -25,7 +26,8 @@ function page(name,html){
 }
 const shop=once(once(read('index.html'),'function sendWhatsAppOrder(){','async function sendWhatsAppOrder(){'),'function imageCandidates(product){','function imageCandidates(product){const hit=imagePaths(product).find(p=>nebuImages[p]);return [hit?nebuImages[hit]:"nebu-logo.png"]}\nfunction imagePaths(product){').replace('</title>','</title><script src="images.js"></script>');
 const betreiber=ladeBetreiber(process.env.NEBU_BETREIBER);page('impressum.html',impressum(betreiber));page('datenschutz.html',datenschutz(betreiber));
-page('shop.html',dialogs(shop).replace('</body>',()=>fusszeile(betreiber)+'<script src="nebu-online.js"></script>\n</body>'));
+const allergene=ladeAllergene(process.env.NEBU_ALLERGENE);page('allergene.html',allergeneSeite(betreiber,allergene));write('allergene.js',allergeneScript(allergene));
+page('shop.html',dialogs(shop).replace('</body>',()=>fusszeile(betreiber)+'<script src="allergene.js"></script><script src="nebu-online.js"></script>\n</body>'));
 page('bestellung.html',once(read('shop-addon/bestellung.html'),' href="https://wa.me/4915730642210" target="_blank" rel="noopener"',' title="In der Vorschau ohne Funktion"'));
 page('control.html',once(dialogs(read('push-test/index.html')).replace(/click:\(\)=>\{/g,'click:async()=>{').replace(/submit:e=>\{/g,'submit:async e=>{'),"el('sessionButton').onclick=()=>{","el('sessionButton').onclick=async()=>{").replace(/<p><a[^>]+customer\.html[^>]*>[^<]*<\/a><\/p>/,''));
 const addon=paths(dialogs(read('shop-addon/nebu-online.js')));esbuild.transformSync(addon);write('nebu-online.js',addon);

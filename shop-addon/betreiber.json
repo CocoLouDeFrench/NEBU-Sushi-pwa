@@ -1,5 +1,5 @@
 {
-  "hinweis": "Angaben für Impressum, Datenschutz und Kontakt. status: ok = steht so im bestehenden Shop oder ist bestätigt, pruefen = Vorschlag, fehlt = noch offen. Der Live-Build bricht ab, solange nicht alles ok ist.",
+  "hinweis": "Angaben für Impressum, Datenschutz und Kontakt. status: ok = bestätigt, pruefen = Vorschlag, fehlt = noch offen. Private Angaben kommen beim Build aus Umgebungsvariablen (Feld umgebung) und stehen nicht im Repository. Der Live-Build bricht ab, solange nicht alles ok ist. Allergene prüft er in shop-addon/allergene.json.",
   "felder": {
     "firma": {
       "name": "Name des Unternehmens",
@@ -11,7 +11,8 @@
       "name": "Inhaber",
       "wert": "",
       "status": "fehlt",
-      "quelle": "steht im Impressum auf www.nebusushi.com, wird erst mit Freigabe des Inhabers in dieses öffentliche Repository eingetragen"
+      "umgebung": "NEBU_INHABER",
+      "quelle": "private Konfiguration"
     },
     "strasse": {
       "name": "Straße",
@@ -42,9 +43,8 @@
     },
     "register": {
       "name": "Handelsregister (Gericht und Nummer, oder „nicht eingetragen“)",
-      "wert": "nicht eingetragen",
-      "status": "pruefen",
-      "quelle": "Impressum auf www.nebusushi.com nennt kein Register"
+      "wert": "",
+      "status": "fehlt"
     },
     "schlichtung": {
       "name": "Teilnahme an der Verbraucherschlichtung",
@@ -54,8 +54,9 @@
     },
     "loeschfrist": {
       "name": "Löschfrist für Kundendaten",
-      "wert": "",
-      "status": "fehlt"
+      "wert": "30 Tage",
+      "status": "pruefen",
+      "quelle": "Entwurf des Inhabers, Bestätigung durch Steuerberatung offen"
     },
     "hoster": {
       "name": "Vertrag zur Auftragsverarbeitung mit Netlify",
@@ -67,10 +68,11 @@
       "wert": "",
       "status": "fehlt"
     },
-    "allergene": {
-      "name": "Allergene und Zusatzstoffe je Gericht",
-      "wert": "",
-      "status": "fehlt"
+    "rechtsform": {
+      "name": "Rechtsform",
+      "wert": "Einzelunternehmen",
+      "status": "ok",
+      "quelle": "Inhaber, 23.12.2026"
     }
   }
 }

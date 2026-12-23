@@ -33,6 +33,24 @@ test('retention off (default): order data untouched, technical cleanup still run
  assert.equal(row.data.customer,'Anna');assert.equal(row.anonymized_at,null);assert.equal(row.token_hash,null);
 });
 
+test('retention hold: invoice and complaint orders keep customer data until released or expired',async()=>{
+ await reset();
+ await request(admin,{body:{action:'bootstrap',setupCode:'setup-code-0123456789',name:'Toto',pin:'482915'},ip:freshIp()});
+ const t=(await request(login,{body:{action:'login',name:'Toto',pin:'482915'},ip:freshIp()})).token,hold=(id,grund,token=t)=>request(admin,{token,body:{action:'retention-hold',id,grund}});
+ const mk=async()=>{const o=(await request(shop,{body:{action:'create',requestId:crypto.randomUUID(),customer:'Anna',phone:'0211 1234567',fulfillment:'pickup',cart:[{id:'p017',qty:1}]},ip:freshIp()})).order;await db.query("UPDATE nebu_orders SET status='picked_up', closed_at=now()-interval '40 days', created_at='2026-12-31T23:30:00+01:00' WHERE id=$1",[o.id]);return o.id};
+ const a=await mk(),b=await mk(),c=await mk();await request(admin,{token:t,body:{action:'settings',set:{retention:{enabled:true,personalDataDays:30}}}});
+ assert.equal((await hold('#'+a.toLowerCase(),'rechnung')).aufbewahrung.bis,'2035-01-01T00:00:00+01:00','8 Jahre ab Jahresende');
+ assert.equal((await hold(b,'reklamation')).aufbewahrung.bis,null);
+ assert.equal((await hold('GIBTSNICHT','rechnung')).status,404);assert.equal((await hold(a,'sonst')).status,422);assert.equal((await hold(a)).status,422);
+ await request(admin,{token:t,body:{action:'create',name:'Mia',role:'staff',pin:'736251'}});const m=(await request(login,{body:{action:'login',name:'Mia',pin:'736251'},ip:freshIp()})).token;assert.equal((await hold(c,'rechnung',m)).status,403,'nur Inhaber');
+ const p=await request(admin,{token:t,body:{action:'retention-preview'}});assert.equal(p.due,1);assert.deepEqual(p.zurueckgestellt.map(x=>x.id).sort(),[a,b].sort());
+ const name=async id=>(await db.query('SELECT data FROM nebu_orders WHERE id=$1',[id])).rows[0].data.customer;
+ assert.equal((await tx(runRetention)).anonymized,1);assert.deepEqual([await name(a),await name(b),await name(c)],['Anna','Anna','(anonymisiert)']);
+ assert.equal((await hold(c,'rechnung')).status,409,'schon entfernt');
+ await hold(b,null);await db.query("UPDATE nebu_orders SET data=jsonb_set(data,'{aufbewahrung,bis}','\"2020-01-01T00:00:00+01:00\"') WHERE id=$1",[a]);
+ assert.equal((await tx(runRetention)).anonymized,2,'aufgehoben und abgelaufen');
+});
+
 test('retention on: personal data of old closed orders anonymized, bookkeeping data kept, open orders untouched',async()=>{
  await reset();
  await request(admin,{body:{action:'bootstrap',setupCode:'setup-code-0123456789',name:'Toto',pin:'482915'},ip:freshIp()});

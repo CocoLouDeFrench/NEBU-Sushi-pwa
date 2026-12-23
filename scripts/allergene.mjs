@@ -1,0 +1,48 @@
+// Allergene und Zusatzstoffe: Daten aus shop-addon/allergene.json für Produktfenster und Übersichtsseite.
+// Ungeprüfte Gerichte zeigen nie „keine Allergene“, sondern den Hinweis, vor der Bestellung nachzufragen.
+import fs from 'node:fs';
+import path from 'node:path';
+import {catalog} from '../netlify/functions/nebu-catalog.mjs';
+import {seite} from './rechtstexte.mjs';
+const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+export const KEIN_LEBENSMITTEL=['p074']; // Stäbchen
+export const ALLERGENE={A:'Glutenhaltiges Getreide',B:'Krebstiere',C:'Eier',D:'Fisch',E:'Erdnüsse',F:'Soja',G:'Milch (einschließlich Laktose)',H:'Schalenfrüchte',I:'Sellerie',J:'Senf',K:'Sesam',L:'Schwefeldioxid und Sulfite',M:'Lupinen',N:'Weichtiere'};
+export const ZUSATZSTOFFE={1:'mit Farbstoff',2:'mit Konservierungsstoff',3:'mit Antioxidationsmittel',4:'mit Geschmacksverstärker',5:'geschwefelt',6:'geschwärzt',7:'gewachst',8:'mit Phosphat',9:'mit Süßungsmittel',10:'enthält eine Phenylalaninquelle',11:'koffeinhaltig',12:'chininhaltig'};
+export const OFFEN='Angaben zu Allergenen und Zusatzstoffen folgen. Bitte frag vor der Bestellung nach: 0157 30642210.';
+export const speisen=catalog.filter(c=>!KEIN_LEBENSMITTEL.includes(c.id));
+export function ladeAllergene(datei=path.join(ROOT,'shop-addon/allergene.json')){
+ const d=JSON.parse(fs.readFileSync(datei,'utf8')),ids=new Set(speisen.map(c=>c.id));
+ for(const [id,g] of Object.entries(d.gerichte)){
+  if(!ids.has(id))throw Error('Allergene: unbekannter Artikel '+id);
+  if(!Array.isArray(g.a)||!Array.isArray(g.z)||g.a.some(k=>!ALLERGENE[k])||g.z.some(k=>!ZUSATZSTOFFE[k]))throw Error('Allergene: ungültiges Kürzel bei '+id);
+  if(g.a.includes('A')&&!g.getreide)throw Error('Allergene: Getreideart fehlt bei '+id);
+  if(g.a.includes('H')&&!g.nuesse)throw Error('Allergene: Nussart fehlt bei '+id);
+ }
+ return d;
+}
+export const offeneGerichte=d=>speisen.filter(c=>!d.gerichte[c.id]);
+export function angaben(g){
+ if(!g)return null;
+ const a=g.a.map(k=>ALLERGENE[k]+(k==='A'?' ('+g.getreide+')':k==='H'?' ('+g.nuesse+')':'')),z=g.z.map(k=>ZUSATZSTOFFE[k]);
+ return {a:a.length?a.join(', '):'keine kennzeichnungspflichtigen',z:z.length?z.join(', '):'keine kennzeichnungspflichtigen',s:g.spuren||''};
+}
+// Kleines Skript für das Produktfenster des Shops
+export const allergeneScript=d=>`// Erzeugt von scripts/allergene.mjs
+(()=>{const DATEN=${JSON.stringify(Object.fromEntries(speisen.map(c=>[c.category+'||'+c.name,angaben(d.gerichte[c.id])]).filter(x=>x[1])))},KEINE=${JSON.stringify(catalog.filter(c=>KEIN_LEBENSMITTEL.includes(c.id)).map(c=>c.category+'||'+c.name))},OFFEN=${JSON.stringify(OFFEN)};
+const oeffnen=window.openProductModal;if(typeof oeffnen!=='function')return;
+window.openProductModal=function(category,name){
+ oeffnen(category,name);
+ const text=document.querySelector('#productModal .modal-description'),key=category+'||'+name;if(!text||KEINE.includes(key))return;
+ const box=document.createElement('div'),x=DATEN[key];box.id='nebuAllergene';box.style.cssText='margin-top:14px;font-size:14px;line-height:1.5;color:var(--muted)';
+ const zeile=(titel,wert)=>{const p=document.createElement('p'),b=document.createElement('strong');p.style.margin='4px 0';b.textContent=titel+': ';p.append(b,wert);box.append(p)};
+ if(x){zeile('Allergene',x.a);zeile('Zusatzstoffe',x.z);if(x.s)zeile('Kann Spuren enthalten von',x.s)}else{const p=document.createElement('p');p.textContent=OFFEN;box.append(p)}
+ text.after(box);
+};})();
+`;
+export function allergeneSeite(betreiber,d){
+ const offen=offeneGerichte(d).length,gruppen=[...new Set(speisen.map(c=>c.category))];
+ return seite(betreiber,'Allergene und Zusatzstoffe',`${offen?'<p><mark>Noch offen: '+offen+' von '+speisen.length+' Gerichten und Getränken</mark></p>\n':''}<p>Bei Allergien frag bitte vor der Bestellung nach: <a href="tel:+4915730642210">0157 30642210</a>. In unserer Küche werden alle Zutaten verarbeitet, Spuren lassen sich nicht ausschließen.</p>
+<p>Beilagen wie Sojasauce, Wasabi und Ingwer stehen unter „Extras“.</p>
+${gruppen.map(g=>'<h2>'+esc(g)+'</h2>\n'+speisen.filter(c=>c.category===g).map(c=>{const x=angaben(d.gerichte[c.id]);return '<p><strong>'+esc(c.name)+'</strong><br>'+(x?'Allergene: '+esc(x.a)+'<br>Zusatzstoffe: '+esc(x.z)+(x.s?'<br>Kann Spuren enthalten von: '+esc(x.s):''):'Angaben folgen')+'</p>'}).join('\n')).join('\n')}`,offen);
+}

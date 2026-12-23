@@ -23,7 +23,7 @@ Stand: 2026-11-19 (TEST-Branch `test/iphone-push-bestellcenter`). Code-Review-Li
 ## Offen / nicht durch Code lösbar
 - [ ] Unabhängige Sicherheitsprüfung und rechtliche Datenschutzprüfung vor Echtbetrieb (empfohlen).
 - [ ] Auftragsverarbeitungsvertrag (AVV) mit Netlify (Hosting, Datenbank) prüfen/abschließen; Datenschutzerklärung ergänzen (Bestelldaten, Push-Benachrichtigungen, ggf. OpenStreetMap-Adressprüfung bei Lieferung).
-- [ ] Löschfrist festlegen (ggf. mit Steuerberater) und in NEBU Control einschalten.
+- [ ] Löschfrist: Entwurf 30 Tage, Ausnahmen für Rechnungen und Reklamationen sind eingebaut. Freigabe durch Steuerberatung, dann in NEBU Control einschalten.
 - [ ] Backups/Wiederherstellung der Live-Datenbank testen; Notfallablauf „zurück zu WhatsApp“ einmal üben.
 
 ## Tests

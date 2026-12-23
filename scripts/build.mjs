@@ -5,18 +5,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {ladeBetreiber,offeneAngaben,impressum,datenschutz,fusszeile} from './rechtstexte.mjs';
+import {ladeAllergene,offeneGerichte,speisen,allergeneScript,allergeneSeite} from './allergene.mjs';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
 const OUT=path.join(ROOT,'dist');
 const ENV=process.env.NEBU_ENV==='live'?'live':'test';
 const r=p=>path.join(ROOT,p);
 const copy=(from,to)=>{if(!fs.existsSync(r(from)))return false;fs.mkdirSync(path.dirname(path.join(OUT,to)),{recursive:true});fs.cpSync(r(from),path.join(OUT,to),{recursive:true});return true};
 const write=(to,content)=>{fs.mkdirSync(path.dirname(path.join(OUT,to)),{recursive:true});fs.writeFileSync(path.join(OUT,to),content)};
-const betreiber=ladeBetreiber(),offen=offeneAngaben(betreiber);
+const betreiber=ladeBetreiber(),allergene=ladeAllergene(),ohne=offeneGerichte(allergene).length;
+const offen=[...offeneAngaben(betreiber),...(ohne?['Allergene und Zusatzstoffe: '+ohne+' von '+speisen.length+' Artikeln (shop-addon/allergene.json)']:[])];
 // Schutz: Live geht erst, wenn alle Pflichtangaben bestätigt sind. NEBU_ENTWURF=1 nur für lokale Prüfungen.
-if(ENV==='live'&&offen.length&&process.env.NEBU_ENTWURF!=='1'){console.error('Live-Build gestoppt. In shop-addon/betreiber.json sind noch offen:\n- '+offen.join('\n- '));process.exit(1)}
+if(ENV==='live'&&offen.length&&process.env.NEBU_ENTWURF!=='1'){console.error('Live-Build gestoppt. Noch offen (shop-addon/betreiber.json):\n- '+offen.join('\n- '));process.exit(1)}
 fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT);
 
-const ADDON='<script src="/nebu-online.js" defer></script>';
+const ADDON='<script src="/allergene.js" defer></script><script src="/nebu-online.js" defer></script>';
 function shopHtml({imageBase=''}={}){
  let html=fs.readFileSync(r('index.html'),'utf8');
  if(!html.includes('</body>'))throw Error('index.html ohne </body>');
@@ -41,7 +43,7 @@ const headers=(img)=>`/*
   X-Robots-Tag: noindex, nofollow
 `;
 
-write('impressum.html',impressum(betreiber));write('datenschutz.html',datenschutz(betreiber));
+write('impressum.html',impressum(betreiber));write('datenschutz.html',datenschutz(betreiber));write('allergene.html',allergeneSeite(betreiber,allergene));write('allergene.js',allergeneScript(allergene));
 if(ENV==='live'){
  write('index.html',shopHtml());
  for(const f of ['images','nebu-logo.png','robots.txt','sitemap.xml'])copy(f,f);
