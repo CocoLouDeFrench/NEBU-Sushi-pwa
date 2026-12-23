@@ -23,7 +23,7 @@ const text=(v,max)=>String(v??'').slice(0,max);
 export const ticketFor=o=>({
  id:text(o.id,40),fulfillment:o.fulfillment==='pickup'?'pickup':'delivery',customer:text(o.customer,80),
  items:(Array.isArray(o.items)?o.items:[]).slice(0,80).map(i=>({qty:Number.isInteger(i?.qty)?i.qty:1,name:text(i?.name,120)})),
- notes:text(o.notes,500),eta:Number.isInteger(o.eta)?o.eta:null,createdAt:o.createdAt||null,acceptedAt:o.acceptedAt||null,deliveryDueAt:o.deliveryDueAt||null
+ notes:text(o.notes,500),eta:Number.isInteger(o.eta)?o.eta:null,createdAt:o.createdAt||null,acceptedAt:o.acceptedAt||null,deliveryDueAt:o.deliveryDueAt||null,fertigAb:o.fulfillment==='pickup'?null:o.fertigAb||null
 });
 export const retryDelayMs=attempts=>Math.min(60000,5000*2**Math.max(0,attempts-1));
 

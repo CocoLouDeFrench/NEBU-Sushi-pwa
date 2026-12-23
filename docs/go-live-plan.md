@@ -11,8 +11,8 @@ Stand: 2026-11-19. Ziel: Kunden bestellen auf shop.nebusushi.com, das Team nimmt
 - Push-Benachrichtigungen (Team + Kunde), Erinnerung nach 5 Min., automatische Anmeldung pro Schicht.
 
 ## Entscheidungen des Inhabers (19.11.2026)
-- **Abholzeit:** Das Personal legt sie bei der Annahme fest (30/45/60/75 Min.). Keine Vorbestellung über den Online-Weg.
-- **Lieferung:** Abholung **und** Lieferung ab Start (bis 3 km Fahrstrecke, nicht Altstadt; 2,00 €/Mindestwert 30 € bis 1,5 km, 3,50 €/40 € bis 3 km).
+- **Abholzeit:** Das Personal legt sie bei der Annahme fest (seit 23.12.2026: 10–90 Min. in 5-Minuten-Schritten). Keine Vorbestellung über den Online-Weg.
+- **Lieferung:** Abholung **und** Lieferung ab Start (bis 3 km Fahrstrecke, nicht Altstadt; seit 23.12.2026: unter 1,5 km 2,00 €/Mindestwert 25 €, ab 1,5 bis 3 km 3,50 €/40 €).
 - **Verwaltung:** Öffnungsstatus, Zubereitungszeit und Ausverkauft bleiben im bisherigen Shop-Admin; NEBU übernimmt sie automatisch. Öffnungszeiten live: 16:00–20:50 Uhr (Status „Automatisch“).
 - **Umstellung:** Bestehendes Live-Projekt wird erweitert, Online-Bestellung startet **aus**.
 

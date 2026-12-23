@@ -7,7 +7,8 @@ const {default:admin}=await import('../netlify/functions/staff-admin.mjs');
 const {default:staffApi}=await import('../netlify/functions/nebu-orders.mjs');
 const {default:shop}=await import('../netlify/functions/shop-api.mjs');
 const {STANDARD,pruefeLieferung,planeTour,zeitAmTag}=await import('../netlify/lib/lieferregeln.mjs');
-const {toursFromOrders,driveTimes,prepMinutes,clock}=await import('../netlify/lib/delivery.mjs');
+const {toursFromOrders,driveTimes,prepMinutes,clock,uhrzeit}=await import('../netlify/lib/delivery.mjs');
+const {ticketFor}=await import('../netlify/functions/kitchen-print.mjs');const {renderTicket}=await import('../print-agent/escpos.mjs');
 before(migrate);after(shutdown);beforeEach(reset);
 const MIN=60000,T=zeitAmTag(Date.now(),'18:00');
 const cfg={...STANDARD,modus:'betrieb',mindestbestellwertCent:3000,liefergebuehrCent:200};
@@ -28,7 +29,7 @@ test('rules: arrival, limits, blocked areas, hours, driver, payment',()=>{
 });
 
 test('prep time is read from the shop admin text',()=>{
- for(const [t,n] of [['ca. 35 Minuten',35],['30–40 Min.',40],['1 Stunde',60],['',35],['bald',35]])assert.equal(prepMinutes(t),n,t);
+ for(const [t,n] of [['ca. 35 Minuten',35],['30–40 Min.',40],['1 Stunde',60],['1 Stunde 15 Minuten',75],['1,5 Stunden',90],['1–2 Std.',120],['',35],['bald',35]])assert.equal(prepMinutes(t),n,t);
 });
 
 test('legacy orders without return time stay plannable, never optimistic',()=>{
@@ -95,6 +96,14 @@ test('two devices accept different orders at once: no double-booked tour, promis
  await Promise.all(orders.map(o=>upd(t,o.id,{status:'accepted',eta:120})));
  const {plan}=(await list(t)).lieferung;assert.equal(plan.flatMap(p=>p.stopps).length,4);assert.ok(plan.every(p=>p.stopps.length<=2));
  assert.ok(plan.flatMap(p=>p.stopps).every(s=>Date.parse(s.ankunft)<=Date.parse(s.zugesagtBis)));
+});
+
+test('promise cut at 20:45: minutes match the time; kitchen ticket shows when the kitchen must be done',async()=>{
+ env.NEBU_REAL_HOURS='1';time.set('19:50');const t=await token(),o=await place();
+ const r=(await upd(t,o.id,{status:'accepted',eta:60})).order;
+ assert.equal(uhrzeit(Date.parse(r.deliveryDueAt)),'20:45');assert.ok(r.eta>=54&&r.eta<=55,'eta '+r.eta);
+ const bon=renderTicket(ticketFor(r)).toString('latin1');assert.match(bon,/K\x81che fertig 20:2\d Uhr/);assert.ok(bon.includes('Beim Kunden bis 20:45 Uhr ('+r.eta+' Min. ab Annahme)'));
+ assert.equal((await list(t)).orders.find(x=>x.id===o.id).eta,r.eta);
 });
 
 test('stored legacy orders: new orders and acceptance keep working, plan marks the estimate',async()=>{

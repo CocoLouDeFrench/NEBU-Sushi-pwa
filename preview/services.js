@@ -2,7 +2,7 @@
 import {getStore} from './mocks.js';
 const PLACES=[ // Suchwort, Stadtteil, Meter, Hinfahrt, Rückfahrt (Minuten)
  [/nordstra/i,'Pempelfort',900,4,5],[/münsterstra|muensterstra/i,'Derendorf',1800,7,8],[/rethelstra/i,'Düsseltal',2700,10,11],
- [/benrather/i,'Benrath',14200,28,30],[/bolkerstra/i,'Altstadt',2600,11,12]];
+ [/benrather/i,'Benrath',14200,28,30],[/bolkerstra/i,'Altstadt',2600,11,12],[/collenbachstra/i,'Derendorf',1499,6,7],[/ulmenstra/i,'Derendorf',1500,6,7]];
 export async function mockFetch(url){
  url=decodeURIComponent(String(url));
  if(url.includes('/api/menu-state'))return Response.json(await getStore().get('state'));

@@ -1,4 +1,4 @@
-# Lieferregeln R2.2 und private Vorschau
+# Lieferregeln R2.2/R2.3 und private Vorschau
 
 Stand 23.12.2026, Branch `claude/nebu-r2-2-vorschau`. Nicht veröffentlicht.
 
@@ -6,8 +6,8 @@ Stand 23.12.2026, Branch `claude/nebu-r2-2-vorschau`. Nicht veröffentlicht.
 
 - Lieferannahme ab 16:00 Uhr, letzte Ankunft 20:45 Uhr. Im Netlify-Test nur mit `NEBU_REAL_HOURS=1`, live immer.
 - Bis 3 km Fahrstrecke, nicht in die Altstadt, Bolkerstraße und Rheinuferpromenade.
-- Gebühr und Mindestwert wie bisher nach Entfernung: bis 1,5 km 2,00 € ab 30 €, bis 3 km 3,50 € ab 40 €.
-- Ein Fahrer. 2 Min. beladen, 4 Min. Übergabe, höchstens zwei Bestellungen pro Tour. Vorschlag für die Zusage: berechnete Ankunft plus 10 Min.
+- Verbindlich seit 23.12.2026: unter 1,5 km 2,00 € ab 25 € Warenwert, ab 1,5 bis 3 km 3,50 € ab 40 €. Genau 1.500 m zählen zur zweiten Stufe (`tierFor()` in `delivery-check.mjs`).
+- Ein Fahrer. 2 Min. beladen und 4 Min. Übergabe (vom Inhaber bestätigt), höchstens zwei Bestellungen pro Tour. Vorschlag für die Zusage: berechnete Ankunft plus 10 Min.
 - Zahlung beim Fahrer: bar oder PayPal-QR. Nur eine Angabe, es wird nichts abgebucht. Das Personal bestätigt den Eingang.
 - Geprüft wird beim Absenden und noch einmal bei der Annahme. Eine Zusage, die eine andere Bestellung verspäten würde, lehnt der Server ab.
 
@@ -45,9 +45,17 @@ Neue Bestellungen ohne Rückfahrzeit werden weiterhin abgelehnt. Es ist keine Da
 
 ## Abgleich mit dem Originalpaket
 
-Offen: Das Originalpaket R2.2 lag beim Einbau nicht vor. Die Regeln stammen aus der NEBU Liefervorschau vom 23.12.2026 und stimmen mit ihr überein.
-Sobald das Original vorliegt:
+Laut Inhaber hat Codex das Originalpaket R2.2 abgeglichen, die Lieferlogik stimmt überein (23.12.2026). Zum Wiederholen:
 
     node tests/abgleich-r2-2.mjs <Originaldatei .mjs, .js oder .html>
 
 Verglichen werden Grundwerte, Texte und 4000 Beispielfälle. Die Anbindung in `delivery.mjs` (Altbestellungen, Gebühren, Touren) ist darin nicht enthalten und wird getrennt geprüft.
+
+## R2.3: behobene Fehler
+
+- Ein vor der Öffnung geladener Shop blieb gesperrt, bis man neu lud. Öffnung, Schalter und Zubereitungszeit werden jetzt laufend aktualisiert.
+- Name, Telefon und Sonderwünsche gingen verloren, wenn der Warenkorb geschlossen und wieder geöffnet oder geändert wurde. Sie bleiben jetzt erhalten.
+- Der Küchenbon zeigte bei Lieferungen die Ankunft beim Kunden als „Fertig“. Jetzt stehen „Küche fertig“ und „Beim Kunden bis“ getrennt darauf. Für den Papierbon muss der Druckdienst am Laden-PC beim Livegang aktualisiert werden.
+- Kürzt 20:45 Uhr die Zusage, passen die gespeicherten Minuten jetzt zur Uhrzeit.
+- Zubereitungszeiten wie „1 Stunde 15 Minuten“ oder „1,5 Stunden“ werden richtig gelesen.
+- Der Hinweis auf Abholung erscheint nur noch, wenn Abholung eingeschaltet ist.

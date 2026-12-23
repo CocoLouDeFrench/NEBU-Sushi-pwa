@@ -46,6 +46,16 @@ test('WhatsApp mode: shop unchanged (WhatsApp button stays)',{skip},async()=>{
  assert.ok(!t.d.querySelector('#nebuSubmit'));
 });
 
+test('shop opened before opening time unlocks without reload, input is kept',{skip},async()=>{
+ const config={orderingMode:'online',accepting:false,reason:'Noch zu',prepTime:'ca. 35 Minuten',disabled:[]},t=await boot({config});
+ addFirst(t);assert.equal(t.d.querySelector('#nebuSubmit').disabled,true);t.d.querySelector('#customerName').value='Anna';
+ config.accepting=true;t.w.openCart();await new Promise(r=>setTimeout(r,100));
+ assert.equal(t.d.querySelector('#nebuSubmit').disabled,false);assert.equal(t.d.querySelector('#customerName').value,'Anna');
+ t.d.querySelector('#orderNote').value='ohne Wasabi';addFirst(t,1);t.w.openCart();
+ assert.equal(t.d.querySelector('#orderNote').value,'ohne Wasabi');assert.equal(t.d.querySelector('#customerName').value,'Anna');
+ t.d.querySelector('#orderNote').value='';t.w.renderCart();assert.equal(t.d.querySelector('#orderNote').value,'','gelöscht bleibt gelöscht');
+});
+
 test('server unreachable: automatic fallback to WhatsApp',{skip},async()=>{
  const t=await boot({configFails:true});
  addFirst(t);

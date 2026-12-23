@@ -111,7 +111,7 @@ async function create(req,body){
  if(fulfillment==='pickup'&&(await getSetting('lieferschalter')).abholung!==true)return json({error:'Abholung ist gerade nicht verfügbar.'},409);
  const address=fulfillment==='pickup'?'':String(body.address||'').slice(0,150);
  if(fulfillment==='delivery'){
-  try{delivery=await checkAddress(address);if(!delivery.eligible)return json({error:delivery.message,offerPickup:true},422);if(subtotalCents<Math.round(delivery.minimum*100))return json({error:'Mindestbestellwert '+delivery.minimum.toFixed(2)+' €',offerPickup:true},422)}
+  try{delivery=await checkAddress(address);if(!delivery.eligible)return json({error:delivery.message,offerPickup:true},422);if(subtotalCents<Math.round(delivery.minimum*100))return json({error:'Mindestbestellwert für diese Adresse: '+delivery.minimum.toFixed(2).replace('.',',')+' €.',offerPickup:true},422)}
   catch(e){return json({error:'Lieferadresse nicht verifizierbar: '+e.message,offerPickup:true},422)}
   // Lieferregeln R2.2: Fahrer, Touren, letzte Ankunft
   const r=checkNewDelivery(await deliverySituation(pool()),{quote:delivery,warenwertCent:subtotalCents,payment});

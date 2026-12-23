@@ -11,10 +11,10 @@ globalThis.fetch=async url=>{url=decodeURIComponent(String(url));calls.push(url)
 const {checkAddress}=await import('../netlify/functions/delivery-check.mjs');
 test('out and back in one request, fee tiers, cache',async()=>{
  const r=await checkAddress('Teststraße 1, 40479');
- assert.deepEqual([r.eligible,r.fee,r.minimum,r.meter,r.fahrzeitMin,r.rueckfahrtMin,r.strasse,r.stadtteil],[true,2,30,1400,4,5,'Teststraße','Pempelfort']);
+ assert.deepEqual([r.eligible,r.fee,r.minimum,r.meter,r.fahrzeitMin,r.rueckfahrtMin,r.strasse,r.stadtteil],[true,2,25,1400,4,5,'Teststraße','Pempelfort']);
  const u=calls.find(c=>c.includes('/route/'));assert.equal(u.split('/driving/')[1].split('?')[0].split(';').length,3);
  const n=calls.length;await checkAddress(' teststraße 1, 40479 ');assert.equal(calls.length,n);
- route.out=[1501,300];assert.deepEqual((({fee,minimum})=>[fee,minimum])(await checkAddress('Teststraße 2, 40479')),[3.5,40]);
+ for(const [m,want] of [[1499,[2,25]],[1500,[3.5,40]],[3000,[3.5,40]]]){route.out=[m,300];assert.deepEqual((({fee,minimum})=>[fee,minimum])(await checkAddress('Teststraße '+m+', 40479')),want,m+' m')}
  route.out=[3001,500];assert.equal((await checkAddress('Teststraße 3, 40479')).reason,'distance');
 });
 test('blocked street and missing return leg',async()=>{

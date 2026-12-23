@@ -14,11 +14,11 @@ const positive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0;
 const ms=v=>{const n=Date.parse(v||'');return Number.isFinite(n)?n:null};
 export const uhrzeit=t=>new Date(t).toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'});
 
-// „ca. 35 Minuten“, „30–40 Min.“ (der höhere Wert zählt), „1 Stunde“
+// „ca. 35 Minuten“, „30–40 Min.“ (der höhere Wert zählt), „1 Stunde 15 Minuten“, „1,5 Std.“
 export function prepMinutes(text){
- const numbers=(String(text||'').match(/\d+/g)||[]).map(Number);
- let n=numbers.length?Math.max(...numbers):NaN;
- if(/stunde|std/i.test(text||'')&&n<5)n*=60;
+ const s=String(text||'').replace(/(\d),(\d)/g,'$1.$2'),h=s.match(/(\d+(?:\.\d+)?)\s*(?:stunde|std|h\b)/i);
+ const numbers=((h?s.slice(h.index+h[0].length):s).match(/\d+/g)||[]).map(Number);
+ const n=(h?Number(h[1])*60:0)+(numbers.length?Math.max(...numbers):h?0:NaN);
  return n>=5&&n<=180?n:35;
 }
 
@@ -119,7 +119,7 @@ export function planAcceptance(lage,o){
  const mate=r.tour.stopps.find(s=>s.id!==o.id),mateOrder=mate&&lage.orders.find(x=>x.id===mate.id);
  const before=mate&&r.tour.stopps[0].id===o.id;
  o.tour=mateOrder?{id:r.tour.id,nr:tourNr(mateOrder),pos:(mateOrder.tour?.pos??0)+(before?-1:1)}:{id:'t'+lage.jetzt.toString(36)+'-'+o.id,nr:lage.jetzt,pos:0};
- o.deliveryDueAt=new Date(due).toISOString();o.fertigAb=new Date(r.fertigAb).toISOString();
+ o.eta=Math.round((due-lage.jetzt)/MIN);/* 20:45 kann die Zusage kürzen: Minuten und Uhrzeit bleiben gleich */o.deliveryDueAt=new Date(due).toISOString();o.fertigAb=new Date(r.fertigAb).toISOString();
  return null;
 }
 

@@ -66,7 +66,7 @@ if(state.fill&&/shop\.html/.test(location.pathname)){const c=state.fill;delete s
 window.addEventListener('message',e=>{
  if(e.source!==parent||!e.data||typeof e.data!=='object')return;const m=e.data;
  if(m.nebu==='response'){const done=waiting.get(m.id);waiting.delete(m.id);done?.(m.response)}
- else if(m.nebu==='time'){state.off=m.off;save()}
+ else if(m.nebu==='time'){state.off=m.off;save();document.dispatchEvent(new Event('visibilitychange'))} // wie ein Gerät, das aus dem Ruhezustand kommt
  else if(m.nebu==='refresh')document.dispatchEvent(new Event('visibilitychange')); // Bestellstatus sofort neu laden
  else if(m.nebu==='fill')fill(m.customer);
 });
