@@ -1,5 +1,7 @@
 # NEBU Control – Freigabecheckliste
 
+**Aktueller Ablauf der Geräteprüfung: `docs/geraeteabnahme.md`.**
+
 Stand: 2026-11-18. Testprojekt: nebu-iphone-push-test.netlify.app. Produktion: shop.nebusushi.com.
 
 ## Vor dem nächsten Test-Deployment

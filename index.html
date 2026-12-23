@@ -830,6 +830,12 @@ button{
   padding: .8rem 1.3rem; background: var(--gold); color: #111;
   border: 0; border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer;
 }
+
+/* Tippflächen auf Touch-Geräten */
+@media(pointer:coarse){
+  .quantity-control button{min-width:44px;min-height:44px}
+  .info-badge::after{content:"";position:absolute;inset:-9px}
+}
 </style>
 </head>
 
