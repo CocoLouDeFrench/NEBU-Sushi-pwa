@@ -25,7 +25,7 @@ function boot({loginOk=true,renewable=false,device=null,deviceValid=true}={}){
    if(url.includes('nebu-orders')||url.includes('shop-api')){if(serverRejects)return res(403,{error:'Nur für NEBU-Mitarbeiter'});
     if(!init.method||init.method==='GET')return res(200,{orders});
     if(b.action==='inventory')return res(200,{disabled:[]});
-    if(b.action==='update'){const o=orders.find(x=>x.id===b.id);calls.push(['UPDATE',b]);if(b.paymentReceived===false&&!b.paymentReason)return res(422,{error:'Begründung fehlt'});Object.assign(o,{paymentReceived:b.paymentReceived,version:o.version+1});return res(200,{order:o})}}
+    if(b.action==='update'){const o=orders.find(x=>x.id===b.id);calls.push(['UPDATE',b]);if(b.status==='accepted'&&o.schonAngenommen)return res(200,{order:{...o,status:'accepted',eta:o.schonAngenommen},unchanged:true,alreadyApplied:true});if(b.paymentReceived===false&&!b.paymentReason)return res(422,{error:'Begründung fehlt'});Object.assign(o,{paymentReceived:b.paymentReceived,version:o.version+1});return res(200,{order:o})}}
    if(url.endsWith('shop-product-map.json'))return res(200,{products:[]});
    return res(200,{});
   };
@@ -101,6 +101,15 @@ test('payment UI: locked on new order; reversal asks for reason and sends it',{s
  assert.equal(cb.checked,true);assert.ok(!t.calls.some(c=>c[0]==='UPDATE'),'no request with too short reason');
  t.prompts.push('Kunde hat Geld zurückbekommen');cb.checked=false;cb.dispatchEvent(new t.w.Event('change'));await t.flush();await t.flush();
  const u=t.calls.find(c=>c[0]==='UPDATE');assert.ok(u);assert.equal(u[1].paymentReceived,false);assert.equal(u[1].paymentReason,'Kunde hat Geld zurückbekommen');
+});
+test('zwei Geräte nehmen gleichzeitig an: das zweite erfährt, welche Zeit gilt',{skip},async()=>{
+ for(const [gespeichert,hinweis] of [['50',true],['35',false]]){
+  const t=boot();Object.assign(t.orders[0],{fulfillment:'pickup',schonAngenommen:gespeichert});t.d.getElementById('sessionButton').click();await t.login('richtig');
+  const karte=t.d.querySelector('article.ordercard'),wahl=karte.querySelector('select');wahl.value='35';wahl.dispatchEvent(new t.w.Event('change'));
+  [...karte.querySelectorAll('button')].find(b=>b.textContent==='Annehmen').click();await t.flush();await t.flush();
+  assert.equal(t.calls.find(c=>c[0]==='UPDATE')[1].status,'accepted');
+  assert.equal(t.calls.some(c=>c[0]==='alert'&&/schon auf einem anderen Gerät angenommen. Es gelten 50 Minuten/.test(c[1])),hinweis);
+ }
 });
 test('payment log appears in order details',{skip},async()=>{
  const t=boot();t.d.getElementById('sessionButton').click();await t.login('richtig');

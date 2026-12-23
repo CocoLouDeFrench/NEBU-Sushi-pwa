@@ -5,7 +5,7 @@
 (()=>{'use strict';
 const API='/.netlify/functions/shop-api';
 const ORDER_KEY='nebu-order',PENDING_KEY='nebu-pending';
-let cfg=null,idMap=null,busy=false;
+let cfg=null,idMap=null,busy=false,original=null,intro=null,introText='';
 const form={fulfillment:'pickup',payment:'bar',email:'',address:'',bell:'',floor:''};
 const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props)){if(k==='on')for(const [ev,fn] of Object.entries(v))e.addEventListener(ev,fn);else if(k==='style')e.setAttribute('style',v);else if(k in e)e[k]=v;else e.setAttribute(k,v)}for(const c of kids.flat())if(c!=null)e.append(c instanceof Node?c:document.createTextNode(String(c)));return e};
 const PHONE='0157 30642210';
@@ -32,23 +32,31 @@ async function init(){
  if(!cfg||cfg.orderingMode!=='online')return;
  try{const m=await fetch('/shop-product-map.json',{cache:'no-store'}).then(r=>r.json());idMap=new Map(m.products.map(p=>[p.shopKey,p.testId]))}catch{cfg=null;return}
  if(typeof window.renderCart!=='function')return;
- const original=window.renderCart;
+ original=window.renderCart;
  window.renderCart=function(){remember();const out=original.apply(this,arguments);try{transform();restore()}catch(e){console.warn('NEBU online',e&&e.message)}return out};
  if(cfg.pickup===false&&cfg.delivery!==false)form.fulfillment='delivery';
- const intro=document.querySelector('.hero p');if(intro&&cfg.delivery!==false)intro.textContent=cfg.pickup===false?'Frisch zubereitet und bequem nach Hause geliefert.':'Frisch zubereitet zur Abholung oder Lieferung.';
+ intro=document.querySelector('.hero p');introText=intro?.textContent;if(intro&&cfg.delivery!==false)intro.textContent=cfg.pickup===false?'Frisch zubereitet und bequem nach Hause geliefert.':'Frisch zubereitet zur Abholung oder Lieferung.';
  activeOrderBanner();
  try{window.renderCart()}catch{}
  // Öffnung, Schalter und Zubereitungszeit können sich ändern, während die Seite offen ist.
  const open=window.openCart;if(typeof open==='function')window.openCart=function(){refresh();return open.apply(this,arguments)};
  document.addEventListener('visibilitychange',refresh);setInterval(refresh,60000);
 }
+// Notfall: Team schaltet auf WhatsApp zurück. Ohne Neuladen, damit Warenkorb und Eingaben erhalten bleiben.
+function zurueckZuWhatsApp(){
+ remember();cfg=null;window.renderCart=original;if(intro)intro.textContent=introText;
+ window.renderCart();restore();
+ document.querySelector('#cartContent .whatsapp-button')?.before(h('div',{className:'cart-notice',role:'alert',style:'color:#ffb3b3'},'Online-Bestellung ist gerade nicht aktiv. Bitte bestelle per WhatsApp, dein Warenkorb ist noch da.'));
+}
 let refreshedAt=0;
 async function refresh(){
- if(document.visibilityState==='hidden'||busy||Math.abs(Date.now()-refreshedAt)<5000)return;
+ if(!cfg||document.visibilityState==='hidden'||busy||Math.abs(Date.now()-refreshedAt)<5000)return;
  refreshedAt=Date.now();
  try{
   const r=await post({action:'config'});
-  if(!r.ok||r.data.orderingMode!=='online'||busy||JSON.stringify(r.data)===JSON.stringify(cfg))return; // Wechsel auf WhatsApp meldet der Server beim Absenden
+  if(!r.ok||busy||!cfg)return;
+  if(r.data.orderingMode==='whatsapp')return zurueckZuWhatsApp();
+  if(r.data.orderingMode!=='online'||JSON.stringify(r.data)===JSON.stringify(cfg))return;
   cfg=r.data;if(cfg.pickup===false&&cfg.delivery!==false)form.fulfillment='delivery';
   const id=document.activeElement?.id,message=document.getElementById('nebuMsg')?.textContent;
   window.renderCart();setMsg(message);if(id)queueMicrotask(()=>document.getElementById(id)?.focus({preventScroll:true}));
@@ -66,9 +74,9 @@ function transform(){
  if(note)note.placeholder='Sonderwünsche (z. B. ohne Wasabi)';
  const payBtn=(value,label)=>h('button',{type:'button',className:'pickup-mode-button'+(form.payment===value?' active':''),'aria-pressed':String(form.payment===value),on:{click:()=>{form.payment=value;window.renderCart()}}},label);
  const delivery=h('div',{id:'nebuDelivery',style:form.fulfillment==='delivery'?'':'display:none'},
-  h('input',{id:'nebuAddress',type:'text',placeholder:'Straße, Hausnummer, PLZ *',autocomplete:'street-address',maxLength:150,value:form.address,on:{input:e=>form.address=e.target.value}}),
-  h('input',{id:'nebuBell',type:'text',placeholder:'Name an der Klingel',maxLength:80,value:form.bell,on:{input:e=>form.bell=e.target.value}}),
-  h('input',{id:'nebuFloor',type:'text',placeholder:'Etage',maxLength:30,value:form.floor,on:{input:e=>form.floor=e.target.value}}),
+  h('input',{id:'nebuAddress',type:'text',placeholder:'Straße, Hausnummer, PLZ *','aria-label':'Lieferadresse: Straße, Hausnummer, Postleitzahl',autocomplete:'street-address',maxLength:150,value:form.address,on:{input:e=>form.address=e.target.value}}),
+  h('input',{id:'nebuBell',type:'text',placeholder:'Name an der Klingel','aria-label':'Name an der Klingel',maxLength:80,value:form.bell,on:{input:e=>form.bell=e.target.value}}),
+  h('input',{id:'nebuFloor',type:'text',placeholder:'Etage','aria-label':'Etage',maxLength:30,value:form.floor,on:{input:e=>form.floor=e.target.value}}),
   h('div',{className:'cart-notice'},'Lieferung bis 3 km Fahrstrecke (nicht in die Altstadt). Unter 1,5 km: 2,00 € Liefergebühr, Mindestbestellwert 25 €. Ab 1,5 bis 3 km: 3,50 €, Mindestbestellwert 40 €. Lieferbestellungen ab 16:00 Uhr, letzte Ankunft 20:45 Uhr.'),
   h('div',{className:'cart-notice'},'Zahlung beim Fahrer:'),
   h('div',{className:'pickup-mode-toggle',id:'nebuPayment'},payBtn('bar','Bar'),payBtn('paypal_qr','PayPal-QR')));
@@ -76,7 +84,7 @@ function transform(){
  const toggle=h('div',{className:'pickup-mode-toggle'},cfg.pickup===false?null:modeBtn('pickup','Abholung'),cfg.delivery===false?null:modeBtn('delivery','Lieferung'));
  if(cfg.delivery===false)form.fulfillment='pickup';
  const nothing=cfg.pickup===false&&cfg.delivery===false;
- const email=h('input',{id:'nebuEmail',type:'email',placeholder:'E-Mail (optional)',autocomplete:'email',maxLength:254,value:form.email,on:{input:e=>form.email=e.target.value}});
+ const email=h('input',{id:'nebuEmail',type:'email',placeholder:'E-Mail (optional)','aria-label':'E-Mail, freiwillig',autocomplete:'email',maxLength:254,value:form.email,on:{input:e=>form.email=e.target.value}});
  const honeypot=h('input',{id:'nebuWebsite',type:'text',tabIndex:-1,autocomplete:'off',style:'position:absolute;left:-9999px;width:1px;height:1px;opacity:0','aria-hidden':'true'});
  const msg=h('div',{id:'nebuMsg',className:'cart-notice',role:'alert',style:'color:#ffb3b3'});
  const closed=closedNow();
@@ -131,7 +139,7 @@ async function submit(){
    try{for(const k of Object.keys(cart))delete cart[k];if(typeof updateCartIndicators==='function')updateCartIndicators()}catch{}
    location.href='/bestellung.html';return;
   }
-  if(r.status===409&&r.data.orderingMode==='whatsapp'){setMsg('Online-Bestellung ist gerade nicht aktiv. Die Seite wird neu geladen – bitte per WhatsApp bestellen.');setTimeout(()=>location.reload(),2500);return}
+  if(r.status===409&&r.data.orderingMode==='whatsapp')return zurueckZuWhatsApp();
   setMsg((r.data.error||'Bestellung fehlgeschlagen.')+(r.data.offerPickup&&cfg.pickup!==false&&!/abholung/i.test(r.data.error||'')?' Du kannst stattdessen „Abholung“ wählen.':''));
  }catch{setMsg('Verbindung unterbrochen. Bitte erneut auf „Zahlungspflichtig bestellen“ tippen – die Bestellung wird dabei nicht doppelt angelegt.')}
  finally{release()}

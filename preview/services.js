@@ -16,5 +16,5 @@ export async function mockFetch(url){
  const q=url.split('&q=')[1].replace(/, Deutschland$/,''),road=q.split(/\s+\d/)[0].trim();
  if(!/\d/.test(q))return Response.json([]); // ohne Hausnummer nicht eindeutig
  const i=PLACES.findIndex(p=>p[0].test(q)),suburb=i>=0?PLACES[i][1]:/40213/.test(q)?'Altstadt':'Teststadtteil';
- return Response.json([{lat:'51',lon:String(10+(i<0?99:i)),display_name:q+', Düsseldorf',address:{city:'Düsseldorf',road,suburb}}]);
+ return Response.json([{lat:'51',lon:String(10+(i<0?99:i)),display_name:q+', Düsseldorf',address:{city:'Düsseldorf',road,suburb,house_number:q.replace(/\b\d{5}\b/g,'').match(/\d+\s?[a-z]?\b/i)?.[0]}}]);
 }

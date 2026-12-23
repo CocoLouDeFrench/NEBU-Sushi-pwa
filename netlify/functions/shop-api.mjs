@@ -74,7 +74,7 @@ async function quote(req,body){
  const checked=checkCart(body.cart,await disabledIds());if(checked.error)return json({error:checked.error},checked.status);
  if(!Object.hasOwn(PAYMENTS,body.payment??'bar'))return json({error:'Ungültige Zahlart'},422);
  const no=(code,message,offerPickup=true)=>json({eligible:false,code,message,offerPickup});
- let q;try{q=await checkAddress(String(body.address||'').slice(0,150))}catch(e){return no('ADRESSE_UNKLAR',e.message)}
+ let q;try{q=await checkAddress(String(body.address||'').slice(0,150))}catch(e){return no(e.eingabe?'ADRESSE_UNKLAR':'KARTENDIENST',e.message)}
  const lage=await deliverySituation(pool()),pickup=lage.schalter.abholung===true;
  if(!q.eligible)return no(q.reason||'GEBIET_GESPERRT',q.message,pickup);
  if(checked.subtotalCents<Math.round(q.minimum*100))return no('MINDESTWERT','Mindestbestellwert für diese Adresse: '+q.minimum.toFixed(2).replace('.',',')+' €.',pickup);
@@ -113,7 +113,7 @@ async function create(req,body){
  const address=fulfillment==='pickup'?'':String(body.address||'').slice(0,150);
  if(fulfillment==='delivery'){
   try{delivery=await checkAddress(address);if(!delivery.eligible)return json({error:delivery.message,offerPickup:true},422);if(subtotalCents<Math.round(delivery.minimum*100))return json({error:'Mindestbestellwert für diese Adresse: '+delivery.minimum.toFixed(2).replace('.',',')+' €.',offerPickup:true},422)}
-  catch(e){return json({error:'Lieferadresse nicht verifizierbar: '+e.message,offerPickup:true},422)}
+  catch(e){return json({error:e.message,offerPickup:true},422)}
   // Lieferregeln R2.2: Fahrer, Touren, letzte Ankunft
   const r=checkNewDelivery(await deliverySituation(pool()),{quote:delivery,warenwertCent:subtotalCents,payment});
   if(!r.ok)return json({error:r.text,code:r.code,offerPickup:r.abholungAnbieten},422);

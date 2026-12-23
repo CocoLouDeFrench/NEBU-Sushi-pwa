@@ -49,6 +49,17 @@ test('WhatsApp mode: shop unchanged (WhatsApp button stays)',{skip},async()=>{
  assert.ok(!t.d.querySelector('#nebuSubmit'));
 });
 
+test('Notfall: zurück auf WhatsApp ohne Neuladen, Warenkorb und Eingaben bleiben',{skip},async()=>{
+ for(const weg of ['absenden','von selbst']){
+  const config={orderingMode:'online',accepting:true,prepTime:'ca. 35 Minuten',disabled:[]},t=await boot({config,createResponse:[409,{error:'aus',orderingMode:'whatsapp'}]});
+  addFirst(t);t.d.querySelector('#customerName').value='Anna';t.d.querySelector('#customerPhone').value='01701234567';
+  if(weg==='absenden')t.d.querySelector('#nebuSubmit').click();else{config.orderingMode='whatsapp';t.w.openCart()}
+  await new Promise(r=>setTimeout(r,150));
+  assert.ok(!t.d.querySelector('#nebuSubmit'),weg);assert.match(t.d.querySelector('#cartContent .whatsapp-button').textContent,/WhatsApp/);
+  assert.match(t.d.querySelector('#cartContent').textContent,/dein Warenkorb ist noch da/);assert.equal(t.d.querySelector('#customerName').value,'Anna');
+  t.d.querySelector('.add-button').click();t.w.renderCart();assert.ok(t.d.querySelector('#cartContent .whatsapp-button'),'Bestellen per WhatsApp geht weiter');
+ }
+});
 test('shop opened before opening time unlocks without reload, input is kept',{skip},async()=>{
  const config={orderingMode:'online',accepting:false,reason:'Noch zu',prepTime:'ca. 35 Minuten',disabled:[]},t=await boot({config});
  addFirst(t);assert.equal(t.d.querySelector('#nebuSubmit').disabled,true);t.d.querySelector('#customerName').value='Anna';
@@ -86,6 +97,9 @@ test('live build: NEBU Control shows no test wording, status page links the shop
  assert.equal(d.title,'NEBU Control');assert.equal(d.body.dataset.env,'live');assert.deepEqual((({name,short_name})=>[name,short_name])(JSON.parse(read('control/manifest.webmanifest'))),['NEBU Control','NEBU']);
  d.querySelectorAll('script,style,.test-only,#legacydemo,#legacyremote,#logSection').forEach(n=>n.remove());
  assert.doesNotMatch(d.body.textContent,/Testbestell|Testumgebung|Live-Test|nur Test/i);assert.doesNotMatch(read('control/sw.js'),/Testbestell/);
+ // NEBU Control liegt live unter /control/: Alles, was die Seite lädt, muss es dort auch geben (customer.html steht nur im ausgeblendeten Testbereich).
+ const quellen=[...read('control/index.html').matchAll(/fetch\('([^']+\.json)'|(?:href|src)="([^"#]+\.\w+)"/g)].map(m=>m[1]||m[2]).filter(q=>q!=='./customer.html');assert.ok(quellen.length>3);
+ for(const q of quellen){const f=new URL(q,'https://x/control/').pathname;assert.ok(fs.existsSync(path.join(ROOT,'dist',f)),f+' fehlt im Live-Build')}
  const nr=read('index.html').match(/"(49\d{9,12})"/)[1];assert.ok(read('bestellung.html').includes('https://wa.me/'+nr+'"'));
 });
 
