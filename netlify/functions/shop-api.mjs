@@ -151,7 +151,7 @@ async function create(req,body){
  let push='not-registered';
  try{
   const subs=await staffSubscriptions();
-  if(subs.length){const r=await sendPush(subs,{title:'NEBU – Neue '+envLabel()+'Bestellung '+kurzNr(o),body:o.total.toFixed(2).replace('.',',')+' € · '+(fulfillment==='pickup'?'Abholung':'Lieferung')+' · Jetzt annehmen oder ablehnen',url:config.controlPath,tag:'nebu-order-'+o.id});push=r.sent?'sent':'failed'}
+  if(subs.length){const r=await sendPush(subs,{title:kurzNr(o)+' · Neue '+envLabel()+'Bestellung',body:o.total.toFixed(2).replace('.',',')+' € · '+(fulfillment==='pickup'?'Abholung':'Lieferung')+' · Jetzt annehmen oder ablehnen',url:config.controlPath,tag:'nebu-order-'+o.id});push=r.sent?'sent':'failed'}
  }catch(e){logError('order push',e);push='failed'}
  return json({order:customerView(o),token,push},201);
 }

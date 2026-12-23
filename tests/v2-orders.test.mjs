@@ -196,7 +196,7 @@ test('new staff push device receives new-order notifications; stale endpoints ar
  await request(reg,{token:t,body:{endpoint:'https://push.example/kasse',keys:{p256dh:'a',auth:'b'}}});
  await request(reg,{token:t,body:{endpoint:'https://push.example/gone',keys:{p256dh:'a',auth:'b'}}});
  await place();
- assert.ok(pushes.some(p=>p.endpoint==='https://push.example/kasse'&&/Neue Test-Bestellung/.test(p.payload.title)));
+ assert.ok(pushes.some(p=>p.endpoint==='https://push.example/kasse'&&/^#\d{3} · Neue Test-Bestellung$/.test(p.payload.title)));
  assert.equal((await db.query("SELECT count(*)::int n FROM nebu_push_subscriptions WHERE endpoint LIKE '%gone'")).rows[0].n,0);
 });
 
