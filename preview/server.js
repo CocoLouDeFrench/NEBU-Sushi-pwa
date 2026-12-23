@@ -9,7 +9,10 @@ import staffLogin from '../netlify/functions/staff-login.mjs';
 import staffAdmin from '../netlify/functions/staff-admin.mjs';
 import statePreview from '../netlify/functions/shop-state-preview.mjs';
 import demoOrders from '../netlify/functions/demo-orders.mjs';
-import deliveryCheck from '../netlify/functions/delivery-check.mjs';
+import deliveryCheck,{adressquelle,tierFor} from '../netlify/functions/delivery-check.mjs';
+import {pruefeAdressbestand,sucheAdresse,zerlegeAdresse} from '../netlify/lib/adressdaten.mjs';
+import {entpacke} from './entpacke.mjs';
+import {istErfunden} from './services.js';
 import menuState from '../netlify/functions/menu-state.mjs';
 import schema1 from '../netlify/database/migrations/20261118043000_nebu_test_orders.sql';
 import schema2 from '../netlify/database/migrations/20261119190000_nebu_orders_v2.sql';
@@ -47,13 +50,13 @@ export function handle(request){return serial(async()=>{
 export const dropNextOrder=()=>{dropNext=true};
 export const onNewOrders=fn=>{listener=fn};
 
-const sample=(over)=>({action:'create',requestId:crypto.randomUUID(),customer:'Lena Beispiel',phone:'0211 5550101',fulfillment:'delivery',address:'Nordstraße 40, 40477',bell:'Beispiel',floor:'2',cart:[{id:'p060',qty:1},{id:'p017',qty:1}],...over});
+const sample=(over)=>({action:'create',requestId:crypto.randomUUID(),customer:'Lena Beispiel',phone:'0211 5550101',fulfillment:'delivery',address:'Nordstraße 44, 40477',bell:'Beispiel',floor:'2',cart:[{id:'p060',qty:1},{id:'p017',qty:1}],...over});
 async function place(over){return (await api('shop-api',sample(over))).order.id}
 // Bestellung im Format vor R2.2: angenommen, ohne Fahr- und Rückfahrzeit.
 async function placeLegacy(){
  const at=Date.now(),id='ALT'+String(Math.floor(at/1000)%100000).padStart(5,'0');
  const items=[{id:'p017',name:'Maguro Maki',qty:5,price:6.5}];
- const data={customer:'Altbestellung',phone:'0211 5550199',address:'Münsterstraße 120, 40476',items,subtotal:32.5,fee:3.5,total:36,routeKm:1.8,paymentMethod:'cash',paymentReceived:false,eta:60,acceptedAt:new Date(at-10*60000).toISOString(),deliveryDueAt:new Date(at+50*60000).toISOString()};
+ const data={customer:'Altbestellung',phone:'0211 5550199',address:'Münsterstraße 325, 40470',items,subtotal:32.5,fee:3.5,total:36,routeKm:2,paymentMethod:'cash',paymentReceived:false,eta:60,acceptedAt:new Date(at-10*60000).toISOString(),deliveryDueAt:new Date(at+50*60000).toISOString()};
  const cols=(await query("SELECT column_name,is_nullable,column_default FROM information_schema.columns WHERE table_name='nebu_orders'")).rows;
  const known={id,request_id:crypto.randomUUID(),status:'accepted',fulfillment:'delivery',data:JSON.stringify(data),version:1,total_cents:3600,source:'web',created_at:new Date(at-12*60000),updated_at:new Date(at-10*60000)};
  const missing=cols.filter(c=>c.is_nullable==='NO'&&c.column_default===null&&!(c.column_name in known));if(missing.length)throw Error('Altbestellung: Spalte '+missing[0].column_name);
@@ -76,7 +79,21 @@ export const reset=()=>serial(async()=>{
  ownerSession={r:s.refreshToken,s:Date.parse(s.sessionEndsAt),n:LOGINS.owner.name,o:'owner'};
  return ownerSession;
 });
-export async function start({wasm,initdb,data}){
+// Dots Planungsstand: echte Adressen und Modellfahrzeiten, nur hier in der Vorschau. Alles bleibt gesperrt.
+function nutzeFahrzeiten(kompakt){
+ const {index,vorschaubereit,fehler}=pruefeAdressbestand(entpacke(kompakt),{zweck:'vorschau'});
+ if(!vorschaubereit)throw Error('Fahrzeiten ungültig: '+fehler[0]);
+ adressquelle.pruefe=text=>{
+  if(istErfunden(text))return null; // Testkunden für Sperrgebiet, Entfernung und Preisgrenze
+  const a=zerlegeAdresse(text);if(!a)throw Error('Bitte Straße, Hausnummer und Postleitzahl eingeben.');
+  if(!a.plz)throw Error('Bitte die Postleitzahl ergänzen.');
+  const {adresse,strecke}=sucheAdresse(index,a);
+  if(!adresse.geprueft)return {eligible:false,reason:'unbekannt',message:'Für diese Adresse liegt noch keine Fahrzeit vor.'};
+  return {eligible:true,km:Math.round(strecke.meter/100)/10,...tierFor(strecke.meter),address:adresse.strasse+' '+adresse.hausnummer+', '+adresse.plz+' Düsseldorf',meter:strecke.meter,fahrzeitMin:strecke.fahrzeitMin,rueckfahrtMin:strecke.rueckfahrtMin,strasse:adresse.strasse,stadtteil:'PLZ '+adresse.plz};
+ };
+}
+export async function start({wasm,initdb,data,fahrzeiten}){
+ if(fahrzeiten)nutzeFahrzeiten(fahrzeiten);
  pg=await PGlite.create({pgliteWasmModule:wasm,initdbWasmModule:initdb,fsBundle:data});
  setPoolForTests({query,connect:async()=>({query,release(){}})});clock.now=()=>Date.now();
  await pg.exec("SET TIME ZONE 'UTC'");await pg.exec(schema1);await pg.exec(schema2);

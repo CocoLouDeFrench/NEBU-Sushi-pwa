@@ -56,6 +56,14 @@ test('shop opened before opening time unlocks without reload, input is kept',{sk
  t.d.querySelector('#orderNote').value='';t.w.renderCart();assert.equal(t.d.querySelector('#orderNote').value,'','gelöscht bleibt gelöscht');
 });
 
+test('live build: NEBU Control shows no test wording, status page links the shop WhatsApp number',{skip},()=>{
+ build('live');const read=f=>fs.readFileSync(path.join(ROOT,'dist',f),'utf8'),d=new JSDOM(read('control/index.html')).window.document;
+ assert.equal(d.title,'NEBU Control');assert.equal(d.body.dataset.env,'live');assert.deepEqual((({name,short_name})=>[name,short_name])(JSON.parse(read('control/manifest.webmanifest'))),['NEBU Control','NEBU']);
+ d.querySelectorAll('script,style,.test-only,#legacydemo,#legacyremote,#logSection').forEach(n=>n.remove());
+ assert.doesNotMatch(d.body.textContent,/Testbestell|Testumgebung|Live-Test|nur Test/i);assert.doesNotMatch(read('control/sw.js'),/Testbestell/);
+ const nr=read('index.html').match(/"(49\d{9,12})"/)[1];assert.ok(read('bestellung.html').includes('https://wa.me/'+nr+'"'));
+});
+
 test('server unreachable: automatic fallback to WhatsApp',{skip},async()=>{
  const t=await boot({configFails:true});
  addFirst(t);
@@ -89,7 +97,7 @@ test('online mode: delivery needs address; server error shown; closed shop disab
  assert.match(t.d.getElementById('nebuMsg').textContent,/Lieferadresse/);
  const addr=t.d.getElementById('nebuAddress');addr.value='Weit weg 1, 40000';addr.dispatchEvent(new t.w.Event('input'));
  t.d.getElementById('nebuSubmit').click();await new Promise(r=>setTimeout(r,50));
- assert.match(t.d.getElementById('nebuMsg').textContent,/3 km.*Abholung/);
+ assert.match(t.d.getElementById('nebuMsg').textContent,/^Über 3 km.*Selbstabholung wählen\.$/,'kein doppelter Hinweis auf Abholung');
  assert.equal(t.calls.find(c=>c.body?.action==='create').body.address,'Weit weg 1, 40000');
 
  const c=await boot({config:{orderingMode:'online',accepting:false,reason:'Online-Bestellungen sind täglich 16:00–21:00 Uhr möglich.',disabled:[]}});

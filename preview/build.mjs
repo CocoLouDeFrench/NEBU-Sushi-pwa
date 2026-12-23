@@ -1,10 +1,12 @@
 // Baut die private Shop-Vorschau nach dist-preview/ (läuft komplett im Browser, siehe preview/README.md).
+// Mit Fahrzeiten: NEBU_FAHRZEITEN=<Pfad zu PLANNING-ONLY.json> node preview/build.mjs (ohne Angabe rechnet die Vorschau mit erfundenen Entfernungen)
 // Einmalig: npm i --no-save @electric-sql/pglite@0.6.4 esbuild sharp
 import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import esbuild from 'esbuild';
 import sharp from 'sharp';
+import {ladePlanung} from './fahrzeiten.mjs';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),OUT=path.join(ROOT,'dist-preview');
 const r=p=>path.join(ROOT,p),read=p=>fs.readFileSync(r(p),'utf8'),write=(p,c)=>{fs.mkdirSync(path.dirname(path.join(OUT,p)),{recursive:true});fs.writeFileSync(path.join(OUT,p),c)};
 fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT);
@@ -22,7 +24,7 @@ function page(name,html){
 }
 const shop=once(once(read('index.html'),'function sendWhatsAppOrder(){','async function sendWhatsAppOrder(){'),'function imageCandidates(product){','function imageCandidates(product){const hit=imagePaths(product).find(p=>nebuImages[p]);return [hit?nebuImages[hit]:"nebu-logo.png"]}\nfunction imagePaths(product){').replace('</title>','</title><script src="images.js"></script>');
 page('shop.html',dialogs(shop).replace('</body>','<script src="nebu-online.js"></script>\n</body>'));
-page('bestellung.html',read('shop-addon/bestellung.html'));
+page('bestellung.html',once(read('shop-addon/bestellung.html'),' href="https://wa.me/4915730642210" target="_blank" rel="noopener"',' title="In der Vorschau ohne Funktion"'));
 page('control.html',once(dialogs(read('push-test/index.html')).replace(/click:\(\)=>\{/g,'click:async()=>{').replace(/submit:e=>\{/g,'submit:async e=>{'),"el('sessionButton').onclick=()=>{","el('sessionButton').onclick=async()=>{").replace(/<p><a[^>]+customer\.html[^>]*>[^<]*<\/a><\/p>/,''));
 const addon=paths(dialogs(read('shop-addon/nebu-online.js')));esbuild.transformSync(addon);write('nebu-online.js',addon);
 write('shop-product-map.json',read('push-test/shop-product-map.json'));write('frame.js',read('preview/frame.js'));
@@ -37,7 +39,9 @@ await esbuild.build({entryPoints:[r('preview/server.js')],outfile:path.join(OUT,
  }}]});
 const db=['pglite.wasm','initdb.wasm','pglite.data'],sizes={};
 for(const f of db){fs.mkdirSync(path.join(OUT,'db'),{recursive:true});fs.copyFileSync(path.join(pglite,f),path.join(OUT,'db',f));sizes['db/'+f]=fs.statSync(path.join(OUT,'db',f)).size}
-write('index.html',read('preview/index.html').replace(/const SIZES=.*\/\*SIZES\*\//,'const SIZES='+JSON.stringify(sizes)+';'));
+const planung=process.env.NEBU_FAHRZEITEN?ladePlanung(process.env.NEBU_FAHRZEITEN):null;
+if(planung){write('fahrzeiten.json',JSON.stringify(planung.kompakt));console.log(planung.anzahl+' Fahrzeiten übernommen (gesperrter Planungsstand)')}
+write('index.html',read('preview/index.html').replace('/*FAHRZEITEN*/false',String(!!planung)).replace(/const SIZES=.*\/\*SIZES\*\//,'const SIZES='+JSON.stringify(sizes)+';'));
 
 // Bilder verkleinern und in eine Datei packen (keine Einzelabrufe, keine Umlaute in Dateinamen)
 const pictures={};

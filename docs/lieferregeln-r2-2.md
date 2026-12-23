@@ -13,7 +13,8 @@ Stand 23.12.2026, Branch `claude/nebu-r2-2-vorschau`. Nicht veröffentlicht.
 
 ## Wo was steht
 
-- `netlify/lib/lieferregeln.mjs`: Regelwerk, unverändert übernommen. Hier nichts anpassen.
+- `netlify/lib/lieferregeln.mjs`: Regelwerk R2.3 (R2.2 plus drei Korrekturen, siehe unten).
+- `netlify/lib/adressdaten.mjs`: prüft einen festen Adressbestand mit Fahrzeiten. Im Shop noch nicht angeschlossen.
 - `netlify/lib/delivery.mjs`: macht aus gespeicherten Bestellungen Touren, enthält die Schalter und den Fahrerplan.
 - `shop-api.mjs` Aktion `quote`: Gebühr, Ankunft und Endsumme vor dem Bestellen.
 - `nebu-orders.mjs` Aktionen `delivery-settings` und `driver-back`.
@@ -45,7 +46,7 @@ Neue Bestellungen ohne Rückfahrzeit werden weiterhin abgelehnt. Es ist keine Da
 
 ## Abgleich mit dem Originalpaket
 
-Laut Inhaber hat Codex das Originalpaket R2.2 abgeglichen, die Lieferlogik stimmt überein (23.12.2026). Zum Wiederholen:
+Laut Inhaber hat Codex das Originalpaket R2.2 abgeglichen, die Lieferlogik stimmt überein (23.12.2026). Seit den R2.3-Korrekturen meldet der Vergleich Abweichungen bei überfälligem Fahrer im Modus `betrieb`, das ist gewollt. Aufruf:
 
     node tests/abgleich-r2-2.mjs <Originaldatei .mjs, .js oder .html>
 
@@ -59,3 +60,23 @@ Verglichen werden Grundwerte, Texte und 4000 Beispielfälle. Die Anbindung in `d
 - Kürzt 20:45 Uhr die Zusage, passen die gespeicherten Minuten jetzt zur Uhrzeit.
 - Zubereitungszeiten wie „1 Stunde 15 Minuten“ oder „1,5 Stunden“ werden richtig gelesen.
 - Der Hinweis auf Abholung erscheint nur noch, wenn Abholung eingeschaltet ist.
+
+### Gegenproben aus dem Codex-Deltatest (23.12.2026)
+
+| Gegenprobe | Jetzt |
+|---|---|
+| Fahrer überfällig, neue Bestellung wird trotzdem angenommen | Abgelehnt, bis die offene Fahrt als zugestellt oder fehlgeschlagen gemeldet ist. NEBU Control sagt, was zu tun ist. |
+| Bestand mit Datum 2026-99-99 oder 2001-01-01 gilt als betriebsbereit | Nur echte Kalendertage, nicht in der Zukunft, höchstens 90 Tage alt |
+| Fehlerhafter Bestand, Teilindex trotzdem nutzbar | Ein Fehler sperrt den ganzen Bestand, es gibt keinen Teilindex |
+| Fahrzeit 0,1 Minuten wird angenommen | Unter 1 Minute gilt als unbekannt |
+| `planeTour` plant ohne Rückfahrzeit | Abgelehnt |
+
+Die Tests stehen in `tests/lieferregeln.test.mjs` („codex 1“ bis „codex 5“). `adressdaten.mjs` aus dem Originalpaket lag nicht vor, die Datei hier ist neu und nutzt dieselben Funktionsnamen.
+
+## Berechnete Fahrzeiten (nur private Vorschau)
+
+- 8.640 Adressen mit Hin- und Rückfahrt aus Dots Planungsstand vom 23.12.2026. Alle Einträge sind dort gesperrt (HOLD) und bleiben es.
+- Die Daten liegen nicht im Repository. Einbau in die Vorschau: `NEBU_FAHRZEITEN=<PLANNING-ONLY.json> node preview/build.mjs`.
+- Für den Betrieb verlangt `pruefeAdressbestand()` eine ausdrückliche Freigabe, ein aktuelles Datum und zu jeder Adresse den Stadtteil. Der Planungsstand erfüllt das nicht.
+- Die Zeiten sind reine Modellwerte (1–7 Min. Hinfahrt), ohne Verkehr und Parkplatzsuche.
+- Quellen: © OpenStreetMap-Mitwirkende (ODbL), Geobasis NRW, Landeshauptstadt Düsseldorf. Vor einer Veröffentlichung sind die ODbL-Pflichten zu prüfen.

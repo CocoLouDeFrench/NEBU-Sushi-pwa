@@ -1,8 +1,10 @@
 // Ersetzt fetch() in den Server-Functions: nachgestellter Kartendienst. Entfernungen sind erfunden, die Regeln rechnen echt.
 import {getStore} from './mocks.js';
 const PLACES=[ // Suchwort, Stadtteil, Meter, Hinfahrt, Rückfahrt (Minuten)
- [/nordstra/i,'Pempelfort',900,4,5],[/münsterstra|muensterstra/i,'Derendorf',1800,7,8],[/rethelstra/i,'Düsseltal',2700,10,11],
- [/benrather/i,'Benrath',14200,28,30],[/bolkerstra/i,'Altstadt',2600,11,12],[/collenbachstra/i,'Derendorf',1499,6,7],[/ulmenstra/i,'Derendorf',1500,6,7]];
+ [/nordstra/i,'Pempelfort',1000,3,3],[/münsterstra.* 451/i,'Derendorf',2900,10,11],[/münsterstra|muensterstra/i,'Derendorf',2000,7,8],
+ [/benrather/i,'Benrath',14200,28,30],[/bolkerstra/i,'Altstadt',2600,11,12],[/^testgrenze 1\b/i,'Teststadtteil',1499,6,7],[/^testgrenze 2\b/i,'Teststadtteil',1500,6,7]];
+// Diese Adressen bleiben auch mit echten Fahrzeiten nachgestellt.
+export const istErfunden=text=>/^\s*(benrather schlo|bolkerstra|testgrenze )/i.test(String(text));
 export async function mockFetch(url){
  url=decodeURIComponent(String(url));
  if(url.includes('/api/menu-state'))return Response.json(await getStore().get('state'));

@@ -8,6 +8,7 @@ const {default:staffApi}=await import('../netlify/functions/nebu-orders.mjs');
 const {default:shop}=await import('../netlify/functions/shop-api.mjs');
 const {STANDARD,pruefeLieferung,planeTour,zeitAmTag}=await import('../netlify/lib/lieferregeln.mjs');
 const {toursFromOrders,driveTimes,prepMinutes,clock,uhrzeit}=await import('../netlify/lib/delivery.mjs');
+const {pruefeAdressbestand,sucheAdresse,zerlegeAdresse}=await import('../netlify/lib/adressdaten.mjs');
 const {ticketFor}=await import('../netlify/functions/kitchen-print.mjs');const {renderTicket}=await import('../print-agent/escpos.mjs');
 before(migrate);after(shutdown);beforeEach(reset);
 const MIN=60000,T=zeitAmTag(Date.now(),'18:00');
@@ -26,6 +27,36 @@ test('rules: arrival, limits, blocked areas, hours, driver, payment',()=>{
  assert.equal(ask({jetzt:zeitAmTag(T,'20:08')}).ankunft,zeitAmTag(T,'20:45'));assert.equal(ask({jetzt:zeitAmTag(T,'20:09')}).code,'ZU_SPAET');
  assert.equal(ask({fahrer:{imDienst:false}}).code,'FAHRER_NICHT_VERFUEGBAR');assert.equal(ask({zahlart:'karte'}).code,'ZAHLART_UNGUELTIG');
  assert.equal(ask({zahlart:'paypal_qr'}).ok,true);
+});
+
+// Die fünf Gegenproben aus dem Codex-Deltatest vom 23.12.2026: Was dort durchging, muss jetzt abgelehnt werden.
+test('codex 1: overdue driver blocks new deliveries until the trip is closed',()=>{
+ const weg=m=>[{id:'weg',status:'unterwegs',rueckkehr:T+m*MIN}];
+ for(const m of [-60,-1,0])assert.equal(ask({touren:weg(m)}).code,'FAHRER_NICHT_VERFUEGBAR',m+' Min.');
+ assert.equal(ask({touren:weg(1)}).ok,true,'noch planmäßig unterwegs');
+});
+const EINTRAG={strasse:'Teststraße',hausnummer:'1',plz:'40479',stadtteil:'Testviertel',meter:1300,fahrzeitMin:8,rueckfahrtMin:9};
+const bestand=(over={})=>({stand:'2026-12-01',quelle:'Test',freigegeben:true,eintraege:[EINTRAG],...over}),AM=Date.parse('2026-12-23T12:00:00Z');
+test('codex 2: impossible, future or stale catalogue dates are not ready for operation',()=>{
+ const gut=pruefeAdressbestand(bestand(),{jetzt:AM});assert.equal(gut.betriebsbereit,true);assert.equal(sucheAdresse(gut.index,{strasse:'Teststr.',hausnummer:'1',plz:'40479'}).strecke.rueckfahrtMin,9);
+ for(const stand of ['2026-99-99','2026-02-30','2001-01-01','2026-09-01','2026-12-24','',null]){const r=pruefeAdressbestand(bestand({stand}),{jetzt:AM});assert.equal(r.betriebsbereit,false,String(stand));assert.equal(sucheAdresse(r.index,EINTRAG).adresse.geprueft,false)}
+});
+test('codex 3: one bad entry closes the whole catalogue, no usable partial index',()=>{
+ for(const kaputt of [{hausnummer:'2',fahrzeitMin:0},{hausnummer:'2',rueckfahrtMin:undefined},{hausnummer:'2',meter:0},{hausnummer:'2',plz:'4047'},{hausnummer:'2',stadtteil:''},{}]){const r=pruefeAdressbestand(bestand({eintraege:[EINTRAG,{...EINTRAG,...kaputt}]}),{jetzt:AM});assert.deepEqual([r.betriebsbereit,r.index],[false,null],JSON.stringify(kaputt));assert.equal(sucheAdresse(r.index,EINTRAG).adresse.geprueft,false)}
+});
+test('codex 4: drive times below one minute count as unknown',()=>{
+ for(const s of [{fahrzeitMin:.1,rueckfahrtMin:5},{fahrzeitMin:5,rueckfahrtMin:.1}])assert.equal(ask({strecke:{art:'strasse',meter:100,...s}}).code,'STRECKE_UNKLAR');
+ assert.equal(ask({strecke:{art:'strasse',meter:3,fahrzeitMin:1,rueckfahrtMin:1}}).ok,true);assert.equal(driveTimes({routeKm:1,strecke:{fahrzeitMin:.1,rueckfahrtMin:.1}}).geschaetzt,true);
+});
+test('codex 5: planeTour itself refuses a new stop without return time',()=>{
+ const neu={id:'A',fertigAb:T+15*MIN,fahrzeitMin:8},p={jetzt:T,fahrer:{imDienst:true},touren:[]};
+ assert.equal(planeTour({...p,neu},cfg),null);assert.ok(planeTour({...p,neu:{...neu,rueckfahrtMin:9}},cfg).tour.rueckkehr);
+});
+test('held planning data opens for the preview only, never for operation',()=>{
+ const plan=bestand({freigegeben:false,eintraege:[{...EINTRAG,stadtteil:undefined}]});
+ assert.equal(pruefeAdressbestand(plan,{jetzt:AM}).index,null);const v=pruefeAdressbestand(plan,{zweck:'vorschau',jetzt:AM});assert.deepEqual([v.betriebsbereit,v.vorschaubereit],[false,true]);
+ assert.deepEqual(zerlegeAdresse('Nordstr. 44 a, 40477 Düsseldorf'),{strasse:'Nordstr.',hausnummer:'44a',plz:'40477'});assert.equal(zerlegeAdresse('Nordstraße 44').plz,'');
+ for(const x of ['Nordstraße','40477','44, 40477','Nordstraße 44-46, 40477'])assert.equal(zerlegeAdresse(x),null,x);
 });
 
 test('prep time is read from the shop admin text',()=>{
@@ -104,6 +135,19 @@ test('promise cut at 20:45: minutes match the time; kitchen ticket shows when th
  assert.equal(uhrzeit(Date.parse(r.deliveryDueAt)),'20:45');assert.ok(r.eta>=54&&r.eta<=55,'eta '+r.eta);
  const bon=renderTicket(ticketFor(r)).toString('latin1');assert.match(bon,/K\x81che fertig 20:2\d Uhr/);assert.ok(bon.includes('Beim Kunden bis 20:45 Uhr ('+r.eta+' Min. ab Annahme)'));
  assert.equal((await list(t)).orders.find(x=>x.id===o.id).eta,r.eta);
+});
+
+test('overdue driver: shop and acceptance refuse with a clear hint, closing the trip frees the driver',async()=>{
+ const t=await token(),a=await place(),b=await place();assert.equal((await upd(t,a.id,{status:'accepted',eta:75})).status,200);
+ for(const status of ['preparing','ready','enroute'])assert.equal((await upd(t,a.id,{status})).status,200);
+ const real=clock.now;try{
+  const spaeter=real()+45*MIN;clock.now=()=>spaeter;
+  const q=await request(shop,{body:{action:'quote',address:'Teststraße 1, 40479',cart:[{id:ITEM,qty:4}]},ip:freshIp()});assert.deepEqual([q.eligible,q.code,q.offerPickup],[false,'FAHRER_NICHT_VERFUEGBAR',true]);
+  const l=await list(t);assert.equal(l.lieferung.plan[0].ueberfaellig,true);assert.match(l.orders.find(o=>o.id===b.id).etaVorschlag.grund,/überfällig/);
+  const no=await upd(t,b.id,{status:'accepted',eta:90});assert.equal(no.status,409);assert.match(no.error,/zugestellt/);
+  await upd(t,a.id,{paymentReceived:true});assert.equal((await upd(t,a.id,{status:'delivered'})).status,200);assert.equal((await post(t,{action:'driver-back'})).status,200);
+  assert.equal((await upd(t,b.id,{status:'accepted',eta:75})).status,200);
+ }finally{clock.now=real}
 });
 
 test('stored legacy orders: new orders and acceptance keep working, plan marks the estimate',async()=>{

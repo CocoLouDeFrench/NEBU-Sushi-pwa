@@ -44,8 +44,10 @@ if(ENV==='live'){
  copy('push-test/shop-product-map.json','shop-product-map.json');
  for(const f of ['index.html','manifest.webmanifest','sw.js','icon.svg'])copy('push-test/'+f,'control/'+f);
  // NEBU Control live: Testhinweise anpassen
- let control=fs.readFileSync(path.join(OUT,'control/index.html'),'utf8').replace('Bestellcenter · Testumgebung','Bestellcenter').replace('Isolierter iPhone-Test · keine echten Bestellungen','Geräte-Einstellungen');
- fs.writeFileSync(path.join(OUT,'control/index.html'),control);
+ // NEBU_ENV steht fest, daher sind Testbereiche schon vor der ersten Serverantwort ausgeblendet.
+ const live=(file,...pairs)=>{let s=fs.readFileSync(path.join(OUT,file),'utf8');for(const [a,b] of pairs){if(!s.includes(a))throw Error(file+': Text für Live nicht gefunden: '+a);s=s.replace(a,()=>b)}write(file,s)};
+ live('control/index.html',['Bestellcenter · Testumgebung','Bestellcenter'],['Isolierter iPhone-Test · keine echten Bestellungen','Geräte-Einstellungen'],['<title>NEBU Control (Test)</title>','<title>NEBU Control</title>'],['<body>','<body data-env="live">']);
+ live('control/manifest.webmanifest',['"NEBU Control (Test)"','"NEBU Control"'],['"NEBU Test"','"NEBU"']);
  write('_headers',headers("'self' data:"));
 }else{
  for(const f of fs.readdirSync(r('push-test')))if(f!=='_headers')copy('push-test/'+f,f);

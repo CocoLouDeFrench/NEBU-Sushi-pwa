@@ -1,4 +1,4 @@
-// Verbindet die Lieferregeln R2.2 (lieferregeln.mjs) mit gespeicherten Bestellungen, Schaltern und Shop-Status.
+// Verbindet die Lieferregeln R2.3 (lieferregeln.mjs) mit gespeicherten Bestellungen, Schaltern und Shop-Status.
 // Geprüft wird zweimal: beim Absenden (shop-api) und bei der Annahme (nebu-orders).
 import {config,getSetting} from './core.mjs';
 import {shopState} from './shop-state.mjs';
@@ -27,8 +27,8 @@ export function prepMinutes(text){
 // Deshalb vorsichtig schätzen (12 km/h, ohne Strecke 3 km) und als geschätzt kennzeichnen.
 export function driveTimes(o){
  const s=o.strecke||{},guess=Math.ceil((positive(o.routeKm)?o.routeKm:3)/12*60);
- const fahrzeitMin=positive(s.fahrzeitMin)?s.fahrzeitMin:guess;
- return {fahrzeitMin,rueckfahrtMin:positive(s.rueckfahrtMin)?s.rueckfahrtMin:Math.max(fahrzeitMin,guess),geschaetzt:!positive(s.fahrzeitMin)||!positive(s.rueckfahrtMin)};
+ const known=n=>positive(n)&&n>=1,fahrzeitMin=known(s.fahrzeitMin)?s.fahrzeitMin:guess;
+ return {fahrzeitMin,rueckfahrtMin:known(s.rueckfahrtMin)?s.rueckfahrtMin:Math.max(fahrzeitMin,guess),geschaetzt:!known(s.fahrzeitMin)||!known(s.rueckfahrtMin)};
 }
 
 const tourId=o=>o.tour?.id||'alt-'+o.id;
@@ -102,8 +102,11 @@ export function checkAcceptance(lage,o,zugesagtBis){
   strecke:{art:'strasse',meter:positive(s.meter)?s.meter:Math.min(3000,Math.round((positive(o.routeKm)?o.routeKm:3)*1000)),fahrzeitMin:t.fahrzeitMin,rueckfahrtMin:t.rueckfahrtMin}});
 }
 export const lastArrival=(lage)=>zeitAmTag(lage.jetzt,rulesFor(lage.schalter).spaetesteAnkunft);
+// Überfällig: Rückkehrzeit ist vorbei, aber es sind noch Bestellungen als „unterwegs“ gemeldet.
+export const driverOverdue=lage=>lage.touren.some(t=>t.status==='unterwegs'&&t.rueckkehr<=lage.jetzt);
+const staffText=(lage,r)=>r.code==='FAHRER_NICHT_VERFUEGBAR'&&driverOverdue(lage)?'Der Fahrer ist überfällig. Bitte zuerst die Bestellungen unter „Fahrer unterwegs“ als zugestellt oder fehlgeschlagen abschließen.':r.text;
 export function suggestEta(lage,o){
- const r=checkAcceptance(lage,o);if(!r.ok)return {eta:null,grund:r.text};
+ const r=checkAcceptance(lage,o);if(!r.ok)return {eta:null,grund:staffText(lage,r)};
  const need=(Math.min(r.ankunft+RESERVE_MIN*MIN,lastArrival(lage))-lage.jetzt)/MIN;
  return {eta:DELIVERY_ETA_CHOICES.find(n=>n>=need)??DELIVERY_ETA_CHOICES.at(-1),ankunft:new Date(r.ankunft).toISOString(),sammelfahrt:r.sammelfahrt};
 }
@@ -112,7 +115,7 @@ export function suggestEta(lage,o){
 export function planAcceptance(lage,o){
  const due=Math.min(lage.jetzt+o.eta*MIN,lastArrival(lage)),r=checkAcceptance(lage,o,due);
  if(!r.ok){
-  if(!r.fruehesteAnkunft)return {error:r.text,code:r.code};
+  if(!r.fruehesteAnkunft)return {error:staffText(lage,r),code:r.code};
   const eta=DELIVERY_ETA_CHOICES.find(n=>lage.jetzt+n*MIN>=r.fruehesteAnkunft);
   return {error:r.text+' Frühestens '+uhrzeit(r.fruehesteAnkunft)+' Uhr'+(eta?', bitte mindestens '+eta+' Minuten wählen.':'.'),code:r.code};
  }

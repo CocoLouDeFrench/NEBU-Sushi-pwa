@@ -1,5 +1,5 @@
 {
-  "name": "NEBU Push-Test",
+  "name": "NEBU Control (Test)",
   "short_name": "NEBU Test",
   "start_url": "./index.html",
   "scope": "./",

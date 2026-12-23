@@ -1,5 +1,8 @@
-// Lieferregeln R2.2 – unverändert übernommen aus der privaten „NEBU Liefervorschau“ (Stand 23.12.2026).
-// Anbindung an Bestellungen, Datenbank und Schalter: delivery.mjs. Hier nichts anpassen, damit Vorschau und Server gleich rechnen.
+// Lieferregeln R2.3 = R2.2 aus der privaten „NEBU Liefervorschau“ plus drei Korrekturen aus dem Codex-Deltatest vom 23.12.2026 (nur modus 'betrieb'):
+//  1. Fahrer überfällig: keine neue Lieferung, bis die offene Fahrt abgeschlossen ist.
+//  2. Fahrzeiten unter 1 Minute gelten als unbekannt.
+//  3. planeTour nimmt keine neue Bestellung ohne bekannte Rückfahrt.
+// Anbindung an Bestellungen, Datenbank und Schalter: delivery.mjs.
 // NEBU Sushi – Lieferregeln (reine Berechnung: kein Netz, keine Datenbank, keine Abhängigkeiten)
 // Auf dem Server zweimal aufrufen: beim Absenden der Bestellung und bei der Annahme durch das Personal.
 // Beträge in Cent, Strecken in Metern, Zeitpunkte in Millisekunden (UTC-Epoche).
@@ -17,14 +20,16 @@ const STANDARD = Object.freeze({
   zahlarten: ['bar', 'paypal_qr'],
   mindestbestellwertCent: null,   // null = nicht festgelegt, 0 = bewusst kein Mindestwert
   liefergebuehrCent: null,        // null = nicht festgelegt, 0 = bewusst kostenlos
-  beladenMin: 2,                  // vorläufig: je Tour, sobald Fahrer da und alles fertig ist
-  uebergabeMin: 4,                // vorläufig: je Kunde, Übergabe und Zahlung an der Tür
+  beladenMin: 2,                  // bestätigt 23.12.2026: je Tour, sobald Fahrer da und alles fertig ist
+  uebergabeMin: 4,                // bestätigt 23.12.2026: je Kunde, Übergabe und Zahlung an der Tür
   maxBestellungenProTour: 2,      // 1 = keine Sammelfahrten, 2 = höchstens zwei Bestellungen
   verspaetungPufferMin: 10,       // Vorschlagswert: Fahrer überfällig, Rückkehr unbekannt
 });
 
 const MIN = 60_000;
 const istZahl = (n) => typeof n === 'number' && Number.isFinite(n);
+// Fahrzeit in Minuten: im Betrieb mindestens 1, in der reinen Vorschau wie bisher größer 0
+const istFahrzeit = (n, config) => istZahl(n) && (config.modus === 'vorschau' ? n > 0 : n >= 1);
 const istGanz = (n) => Number.isSafeInteger(n) && n >= 0;
 
 function normalisiere(text) {
@@ -66,12 +71,12 @@ function zeitAmTag(jetzt, hhmm) {
 //   { id, status:'unterwegs', rueckkehr }
 //   { id, status:'wartet', stopps:[{ id, fertigAb, fahrzeitMin, zugesagtBis }] }   ein oder zwei Stopps
 // zugesagtBis = Ankunft, die dem Kunden zugesagt wurde. Fahrzeit = Restaurant bis Kunde.
-const stoppGueltig = (s) => s && s.id != null && istZahl(s.fertigAb) && istZahl(s.fahrzeitMin) && s.fahrzeitMin > 0 && (s.rueckfahrtMin === undefined || (istZahl(s.rueckfahrtMin) && s.rueckfahrtMin > 0)) && istZahl(s.zugesagtBis);
+const stoppGueltig = (s, config) => s && s.id != null && istZahl(s.fertigAb) && istFahrzeit(s.fahrzeitMin, config) && (s.rueckfahrtMin === undefined || istFahrzeit(s.rueckfahrtMin, config)) && istZahl(s.zugesagtBis);
 
 // Gerichtete Fahrzeit. Ein Umweg braucht eine bekannte Rückfahrt.
-function zwischenMin(a, b, zwischenfahrt) {
+function zwischenMin(a, b, zwischenfahrt, config) {
   const n = zwischenfahrt?.(a, b);
-  if (n != null) return istZahl(n) && n > 0 ? n : Infinity;
+  if (n != null) return istFahrzeit(n, config) ? n : Infinity;
   return (a.rueckfahrtMin ?? Infinity) + b.fahrzeitMin;
 }
 
@@ -84,8 +89,10 @@ function grundplan({ jetzt, fahrer, touren }, config) {
     if (t?.status === 'unterwegs') {
       if (unterwegs || !istZahl(t.rueckkehr)) return null;
       unterwegs = true;
+      // Überfällig heißt: Rückkehr unbekannt. Im Betrieb nichts mehr zusagen, bis die Fahrt abgeschlossen ist.
+      if (config.modus !== 'vorschau' && t.rueckkehr <= jetzt) return null;
       frei = Math.max(frei, t.rueckkehr > jetzt ? t.rueckkehr : jetzt + config.verspaetungPufferMin * MIN);
-    } else if (t?.status === 'wartet' && Array.isArray(t.stopps) && [1, 2].includes(t.stopps.length) && t.stopps.every(stoppGueltig)) {
+    } else if (t?.status === 'wartet' && Array.isArray(t.stopps) && [1, 2].includes(t.stopps.length) && t.stopps.every((s) => stoppGueltig(s, config))) {
       for (const s of t.stopps) { if (ids.has(s.id)) return null; ids.add(s.id); }
       wartend.push(t);
     } else return null;
@@ -99,7 +106,7 @@ function berechneTouren(frei, wartend, config = STANDARD, zwischenfahrt) {
     const abfahrt = Math.max(frei, ...t.stopps.map((s) => s.fertigAb)) + config.beladenMin * MIN;
     let zeit = abfahrt, vorher = null;
     const stopps = t.stopps.map((s) => {
-      zeit += (vorher ? zwischenMin(vorher, s, zwischenfahrt) : s.fahrzeitMin) * MIN;
+      zeit += (vorher ? zwischenMin(vorher, s, zwischenfahrt, config) : s.fahrzeitMin) * MIN;
       const ankunft = zeit;
       zeit += config.uebergabeMin * MIN; vorher = s;
       return { ...s, ankunft };
@@ -115,7 +122,7 @@ function planeTour({ jetzt, fahrer, touren, neu, zwischenfahrt }, config = STAND
   const basis = grundplan({ jetzt, fahrer, touren }, config);
   const ende = zeitAmTag(jetzt, config.spaetesteAnkunft);
   const stopp = { ...neu, zugesagtBis: Math.min(neu.zugesagtBis ?? ende, ende) };
-  if (!basis || !stoppGueltig(stopp) || basis.ids.has(stopp.id)) return null;
+  if (!basis || !stoppGueltig(stopp, config) || (config.modus !== 'vorschau' && stopp.rueckfahrtMin === undefined) || basis.ids.has(stopp.id)) return null;
   const { frei, wartend } = basis;
   const bisher = new Map(berechneTouren(frei, wartend, config, zwischenfahrt).flatMap((t) => t.stopps.map((s) => [s.id, s.ankunft])));
 
@@ -196,7 +203,7 @@ function pruefeLieferung({ jetzt, warenwertCent, zahlart, adresse, strecke, zube
   if (!normalisiere(adresse.stadtteil)) return nein('ADRESSE_UNKLAR');
   if (gesperrt(config.gesperrteStadtteile, adresse.stadtteil)) return nein('GEBIET_GESPERRT');
 
-  if (strecke?.art !== 'strasse' || !istZahl(strecke.meter) || strecke.meter <= 0 || !istZahl(strecke.fahrzeitMin) || strecke.fahrzeitMin <= 0 || (strecke.rueckfahrtMin !== undefined && (!istZahl(strecke.rueckfahrtMin) || strecke.rueckfahrtMin <= 0))) return nein('STRECKE_UNKLAR');
+  if (strecke?.art !== 'strasse' || !istZahl(strecke.meter) || strecke.meter <= 0 || !istFahrzeit(strecke.fahrzeitMin, config) || (strecke.rueckfahrtMin !== undefined && !istFahrzeit(strecke.rueckfahrtMin, config))) return nein('STRECKE_UNKLAR');
   if (strecke.meter > config.maxStreckeMeter) return nein('ZU_WEIT');
   // Ohne bekannte Rückfahrt wäre der Fahrer danach nicht mehr planbar und jede weitere Lieferung gesperrt.
   if (config.modus !== 'vorschau' && strecke.rueckfahrtMin === undefined) return nein('STRECKE_UNKLAR', { fehlt: 'rueckfahrtMin' });

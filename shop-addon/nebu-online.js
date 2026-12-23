@@ -112,7 +112,7 @@ async function submit(){
   if(btn)btn.textContent='Adresse wird geprüft …';
   let q;try{q=await post({action:'quote',address:form.address.trim(),cart:lines,payment:form.payment})}catch{release();return setMsg('Keine Verbindung. Bitte erneut versuchen oder telefonisch bestellen.')}
   const problem=!q.ok||typeof q.data.eligible!=='boolean'?(q.data.error||'Die Lieferadresse konnte gerade nicht geprüft werden.'):!q.data.eligible?q.data.message:'';
-  if(problem){release();return setMsg(problem+(q.data.offerPickup===false||cfg.pickup===false?'':' Du kannst stattdessen „Abholung“ wählen.'))}
+  if(problem){release();return setMsg(problem+(q.data.offerPickup===false||cfg.pickup===false||/abholung/i.test(problem)?'':' Du kannst stattdessen „Abholung“ wählen.'))}
   fee=q.data.fee;arrival=new Date(q.data.arrival).toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'});
  }
  if(!window.confirm('Bitte kurz prüfen:\n\n'+(form.fulfillment==='delivery'?'Lieferung an: '+form.address.trim():'Abholung im Restaurant')+'\nName: '+customer+'\nTelefon: '+phone+'\nWarenwert: '+euroFmt(total)+(form.fulfillment==='delivery'?'\nLiefergebühr: '+euroFmt(fee):'')+'\nGesamt: '+euroFmt(total+fee)+(form.fulfillment==='delivery'?'\nZahlung: '+(form.payment==='bar'?'bar':'PayPal-QR')+' beim Fahrer\nAnkunft voraussichtlich ab '+arrival+' Uhr (genaue Zeit nach Annahme)':'')+'\n\nJetzt zahlungspflichtig bestellen?')){release();return}
@@ -130,7 +130,7 @@ async function submit(){
    location.href='/bestellung.html';return;
   }
   if(r.status===409&&r.data.orderingMode==='whatsapp'){setMsg('Online-Bestellung ist gerade nicht aktiv. Die Seite wird neu geladen – bitte per WhatsApp bestellen.');setTimeout(()=>location.reload(),2500);return}
-  setMsg((r.data.error||'Bestellung fehlgeschlagen.')+(r.data.offerPickup&&cfg.pickup!==false?' Du kannst stattdessen „Abholung“ wählen.':''));
+  setMsg((r.data.error||'Bestellung fehlgeschlagen.')+(r.data.offerPickup&&cfg.pickup!==false&&!/abholung/i.test(r.data.error||'')?' Du kannst stattdessen „Abholung“ wählen.':''));
  }catch{setMsg('Verbindung unterbrochen. Bitte erneut auf „Zahlungspflichtig bestellen“ tippen – die Bestellung wird dabei nicht doppelt angelegt.')}
  finally{release()}
 }
