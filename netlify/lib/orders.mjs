@@ -36,7 +36,9 @@ export function customerView(o){
  return safe;
 }
 // Mitarbeitersicht: alles, was für Annahme, Zubereitung, Lieferung und Kasse nötig ist.
-export const staffView=o=>o;
+// Lange Sonderwünsche (über 280 Zeichen oder über 5 Zeilen) müssen vor dem Küchenbon vollständig gelesen werden.
+export const langeNotiz=n=>{const t=String(n||'');return [...t].length>280||t.split(/\r\n|[\r\n\u2028\u2029]/).length>5};
+export const staffView=o=>langeNotiz(o.notes)?{...o,notizLang:true}:o;
 
 export async function sendPush(subscriptions,payload,{ttl=120,urgency='high'}={}){
  if(!subscriptions.length||!config.vapidPublic||!config.vapidPrivate)return {sent:0,failed:0,stale:[]};

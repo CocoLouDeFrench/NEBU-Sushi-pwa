@@ -101,17 +101,31 @@ test('Handdruck: Druckdienst erhält nichts, Bon wird mit Name vermerkt, Umschal
  const wartend=await place();await accept(wartend.id);assert.equal((await kp(wartend.id)).status,'queued');
  assert.equal((await set('kaputt')).status,422);assert.equal((await set('manuell')).kuechendruck,'manuell');
  assert.equal((await kp(wartend.id)).status,'manual');
- const a=await place(),mark=()=>request(staffApi,{token:t,body:{action:'kitchen-printed',id:a.id}});
+ const a=await place(),mark=(extra={})=>request(staffApi,{token:t,body:{action:'kitchen-print-start',id:a.id,...extra}});
  assert.equal((await mark()).status,409,'erst nach Annahme');
  const o=(await accept(a.id)).order;assert.equal(o.kitchenPrint.status,'manual');
  assert.deepEqual((await agent({action:'claim'})).jobs,[]);
- assert.equal((await mark()).kitchenPrint.manualBy,'Toto');assert.equal((await mark()).kitchenPrint.manualCount,2);
+ const zwei=await Promise.all([mark(),mark()]);assert.deepEqual(zwei.map(r=>r.status).sort(),[200,409],'zwei Geräte gleichzeitig: nur ein Bon');
+ const erst=zwei.find(r=>r.status===200);assert.equal(erst.nachdruck,false);assert.equal(erst.order.kitchenPrint.manualBy,'Toto');
+ const noch=await mark({nachdruck:true});assert.equal(noch.nachdruck,true);assert.equal(noch.order.kitchenPrint.manualCount,2);
  const row=(await db.query('SELECT version FROM nebu_orders WHERE id=$1',[a.id])).rows[0];assert.equal(row.version,o.version,'Vermerk ändert die Bestellversion nicht');
- assert.equal((await request(staffApi,{body:{action:'kitchen-printed',id:a.id}})).status,403);
+ assert.equal((await request(staffApi,{body:{action:'kitchen-print-start',id:a.id}})).status,403);
  await set('automatisch');assert.deepEqual((await agent({action:'claim'})).jobs,[],'von Hand gedruckte Bons kommen nicht nachträglich automatisch');
 });
 test('ohne Einstellung gilt Handdruck; scheitert ein laufender Auftrag danach, wird er nicht erneut vergeben',async()=>{
  await staff();const a=await place();await accept(a.id);const {jobs:[job]}=await agent({action:'claim'});
  await db.query("DELETE FROM nebu_settings WHERE key='kuechendruck'");
  await agent({action:'ack',jobId:job.jobId,orderId:a.id,result:'failed',error:'Papier leer'});assert.equal((await kp(a.id)).status,'manual');
+});
+
+test('lange Notiz: Bon erst nach Bestätigung genau dieses Textes; Handdruck entzieht wartenden Automatik-Auftrag',async()=>{
+ await staff();const start=(id,extra={})=>request(staffApi,{token:t,body:{action:'kitchen-print-start',id,...extra}});
+ for(const notes of ['x'.repeat(281),...['\r','\r\n','\u2028','\u2029'].map(sep=>['a','b','c','d','e','f'].join(sep))]){
+  const o=(await accept((await place({notes})).id)).order;assert.equal(o.notizLang,true);assert.equal(o.notes,notes);
+  assert.equal((await start(o.id)).status,409);assert.equal((await start(o.id,{notizGelesen:notes+' '})).status,409);
+  const r=await start(o.id,{notizGelesen:notes});assert.equal(r.status,200);assert.match(r.order.kitchenPrint.notizGelesen.sha256,/^[0-9a-f]{64}$/);
+ }
+ assert.deepEqual((await agent({action:'claim'})).jobs,[]);
+ const kurz=(await accept((await place({notes:'x'.repeat(280)})).id)).order;assert.equal(kurz.notizLang,undefined);
+ const {jobs:[job]}=await agent({action:'claim'});assert.equal(job.orderId,kurz.id);assert.equal((await start(kurz.id)).status,409,'Automatik druckt gerade: nur als Nachdruck');
 });

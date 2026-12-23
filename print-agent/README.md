@@ -10,7 +10,7 @@ Holt **angenommene** Bestellungen aus NEBU Control und druckt sie automatisch al
 - Der Button „Küchenbon drucken“ in NEBU Control funktioniert in beiden Arten.
 
 ## Handdruck
-NEBU Control am Restaurant-PC öffnen, Epson-Windows-Treiber mit 80-mm-Rolle als Drucker wählen, Ränder „Keine“, Kopf- und Fußzeilen aus. NEBU Control vermerkt, wer das Druckfenster wann geöffnet hat. Ob Papier kam, kann der Browser nicht melden.
+NEBU Control am Restaurant-PC öffnen, Epson-Windows-Treiber mit 80-mm-Rolle als Drucker wählen, Ränder „Keine“, Kopf- und Fußzeilen aus. NEBU Control reserviert den Bon auf dem Server, bevor sich das Druckfenster öffnet. Jeder weitere Bon verlangt eine Sichtkontrolle in der Küche und trägt „NACHDRUCK“. Außerhalb des Live-Betriebs steht „TEST – NICHT ZUBEREITEN“ auf dem Bon. Ob Papier kam, kann der Browser nicht melden.
 
 ## Installation
 PowerShell **als Administrator**: `powershell -ExecutionPolicy Bypass -File .\install.ps1`

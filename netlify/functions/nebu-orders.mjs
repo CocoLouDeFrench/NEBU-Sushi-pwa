@@ -1,9 +1,9 @@
 // Mitarbeiter-API für NEBU Control (nur mit persönlicher Anmeldung).
 // GET: offene Bestellungen + abgeschlossene der letzten 24 Std. + Fahrerplan · POST update / inventory-update / delivery-settings / driver-back.
 import {lookup} from './nebu-catalog.mjs';
-import {json,readJson,tx,pool,audit,logError,getSetting,setSetting,config} from '../lib/core.mjs';
+import {json,readJson,tx,pool,audit,logError,getSetting,setSetting,config,sha256} from '../lib/core.mjs';
 import {requireStaff} from '../lib/auth.mjs';
-import {rowToOrder,staffView,applyStaffUpdate,orderColumns,sendPush,CUSTOMER_MESSAGES,FINAL_STATES,PICKUP_ETA_CHOICES,pickupPreset} from '../lib/orders.mjs';
+import {rowToOrder,staffView,langeNotiz,applyStaffUpdate,orderColumns,sendPush,CUSTOMER_MESSAGES,FINAL_STATES,PICKUP_ETA_CHOICES,pickupPreset} from '../lib/orders.mjs';
 
 import {SWITCHES,clock,deliverySituation,planAcceptance,suggestEta,driverPlan} from '../lib/delivery.mjs';
 
@@ -42,15 +42,27 @@ export default async req=>{
    if((await db.query("SELECT 1 FROM nebu_orders WHERE status='enroute' AND fulfillment='delivery' LIMIT 1")).rows.length)return json({error:'Es sind noch Bestellungen unterwegs. Bitte zuerst als zugestellt oder fehlgeschlagen abschließen.'},409);
    await setSetting(db,'fahrerZurueck',new Date(clock.now()).toISOString(),auth.staff.name);await audit(db,{staff:auth.staff,action:'driver_back'});return json({ok:true});
   });
-  // Handdruck vermerken, damit niemand denselben Bon doppelt in die Küche gibt. Ob Papier kam, kann der Browser nicht melden.
-  if(body.action==='kitchen-printed')return await tx(async db=>{
-   if(typeof body.id!=='string'||body.id.length>40)return json({error:'Ungültige Bestellung'},422);
-   const k=(await db.query('SELECT kitchen_print FROM nebu_orders WHERE id=$1 FOR UPDATE',[body.id])).rows[0]?.kitchen_print;
-   if(!k)return json({error:'Bestellung ist noch nicht angenommen.'},409);
-   const neu={...k,manualAt:new Date(clock.now()).toISOString(),manualBy:auth.staff.name,manualCount:(k.manualCount||0)+1};
-   await db.query('UPDATE nebu_orders SET kitchen_print=$2 WHERE id=$1',[body.id,JSON.stringify(neu)]);
-   await audit(db,{staff:auth.staff,action:'kitchen_print',orderId:body.id,detail:{count:neu.manualCount}});return json({kitchenPrint:neu});
-  });
+  // Handdruck: Bon reservieren, BEVOR sich das Druckfenster öffnet. Die Zeilensperre entscheidet bei zwei Geräten;
+  // jeder weitere Bon braucht die bestätigte Sichtkontrolle (nachdruck:true). Ob Papier kam, kann der Browser nicht melden.
+  if(body.action==='kitchen-print-start'){
+   if(Object.keys(body).some(k=>!['action','id','nachdruck','notizGelesen'].includes(k))||typeof body.id!=='string'||body.id.length>40||(body.nachdruck!==undefined&&typeof body.nachdruck!=='boolean')||(body.notizGelesen!==undefined&&typeof body.notizGelesen!=='string'))return json({error:'Ungültige Druckanforderung'},422);
+   return await tx(async db=>{
+    const row=(await db.query('SELECT * FROM nebu_orders WHERE id=$1 FOR UPDATE',[body.id])).rows[0];
+    if(!row)return json({error:'Bestellung nicht gefunden'},404);
+    const o=rowToOrder(row),k=o.kitchenPrint||{status:'manual'},am=new Date(clock.now()).toISOString();
+    if(!o.acceptedAt)return json({error:'Bestellung ist noch nicht angenommen.'},409);
+    if(o.anonymized)return json({error:'Diese Bestellung ist archiviert.'},409);
+    const schon=!!k.manualAt||['claimed','printed','unconfirmed'].includes(k.status);
+    if(schon&&body.nachdruck!==true)return json({error:'Für diese Bestellung wurde schon ein Küchenbon angefordert. Bitte zuerst in der Küche nachsehen.'},409);
+    if(langeNotiz(o.notes)&&body.notizGelesen!==o.notes)return json({error:'Bitte zuerst die vollständigen Sonderwünsche lesen und bestätigen.'},409);
+    const neu={...k,manualAt:am,manualBy:auth.staff.name,manualCount:(k.manualCount||0)+1};
+    if(k.status==='queued')neu.status='manual'; // wartenden Automatik-Auftrag entziehen, sonst käme der Bon zweimal
+    if(langeNotiz(o.notes))neu.notizGelesen={sha256:await sha256(o.notes),von:auth.staff.name,am};
+    await db.query('UPDATE nebu_orders SET kitchen_print=$2 WHERE id=$1',[o.id,JSON.stringify(neu)]);
+    await audit(db,{staff:auth.staff,action:'kitchen_print',orderId:o.id,detail:{count:neu.manualCount,nachdruck:schon,...(neu.notizGelesen&&{notiz:neu.notizGelesen.sha256})}});
+    return json({order:staffView({...o,kitchenPrint:neu}),nachdruck:schon});
+   });
+  }
   if(body.action!=='update')return json({error:'Ungültige Aktion'},400);
   if(Object.keys(body).some(k=>!UPDATE_FIELDS.has(k)))return json({error:'Nicht erlaubte Bestelländerung'},422);
   if(typeof body.id!=='string'||body.id.length>40||!Number.isInteger(body.expectedVersion)||body.expectedVersion<0)return json({error:'Ungültige Bestellversion'},422);
