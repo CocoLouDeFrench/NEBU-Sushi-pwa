@@ -57,7 +57,7 @@ export const CUSTOMER_MESSAGES=o=>({accepted:['Bestellung angenommen','Wir haben
 export const transitionsFor=o=>({new:['accepted','rejected'],accepted:['preparing'],preparing:['ready'],ready:o.fulfillment==='pickup'?['picked_up']:['enroute'],picked_up:[],enroute:o.fulfillment==='pickup'?['picked_up']:['delivered','delivery_failed'],delivered:[],rejected:[],delivery_failed:[]});
 
 // Wendet eine Mitarbeiter-Änderung auf das Bestellobjekt an. Liefert {error,status} oder {order,changed,next}.
-export function applyStaffUpdate(o,body,staff){
+export function applyStaffUpdate(o,body,staff,kuechendruck='manuell'){
  const next=body.status;
  if(body.paymentReceived!==undefined&&typeof body.paymentReceived!=='boolean')return {error:'Ungültiger Zahlungsstatus',status:422};
  if(o.anonymized)return {error:'Diese Bestellung ist archiviert und kann nicht mehr geändert werden.',status:409};
@@ -75,7 +75,7 @@ export function applyStaffUpdate(o,body,staff){
  if(next==='accepted'&&o.riskFlag?.level==='review'&&body.riskReviewed!==true)return {error:'Auffälliges Bestellmuster: Bitte Bestellung prüfen und die Annahme ausdrücklich bestätigen.',status:409};
  const now=new Date(clock.now()).toISOString();
  if(next==='rejected'){const reason=String(body.cancelReason||'').trim();if(!reason||reason.length>300)return {error:'Bitte einen Ablehnungsgrund mit maximal 300 Zeichen angeben.',status:422};o.cancelReason=reason;o.cancelledAt=now}
- if(next==='accepted'){const eta=Number(body.eta),pickup=o.fulfillment==='pickup';if(!(pickup?PICKUP_ETA_CHOICES:DELIVERY_ETA_CHOICES).includes(eta))return {error:pickup?'Ungültige Abholzeit':'Ungültige Lieferzeit',status:400};o.eta=eta;o.acceptedAt=now;o.acceptedBy=staff.name;o.deliveryDueAt=new Date(Date.parse(now)+eta*60000).toISOString();if(!o.kitchenPrint)o.kitchenPrint={jobId:crypto.randomUUID(),status:'queued',queuedAt:now,attempts:0}}
+ if(next==='accepted'){const eta=Number(body.eta),pickup=o.fulfillment==='pickup';if(!(pickup?PICKUP_ETA_CHOICES:DELIVERY_ETA_CHOICES).includes(eta))return {error:pickup?'Ungültige Abholzeit':'Ungültige Lieferzeit',status:400};o.eta=eta;o.acceptedAt=now;o.acceptedBy=staff.name;o.deliveryDueAt=new Date(Date.parse(now)+eta*60000).toISOString();if(!o.kitchenPrint)o.kitchenPrint={jobId:crypto.randomUUID(),status:kuechendruck==='automatisch'?'queued':'manual',queuedAt:now,attempts:0}}
  if(next)o.status=next;
  if(next==='enroute')o.enrouteAt=now;
  if(['delivered','delivery_failed'].includes(next))o.tourEndeAt=now; // ab hier fährt der Fahrer weiter bzw. zurück

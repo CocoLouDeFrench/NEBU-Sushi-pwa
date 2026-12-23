@@ -18,7 +18,7 @@ export default async req=>{
    const lage=await deliverySituation(pool());
    const orders=r.rows.map(rowToOrder).map(staffView);
    for(const o of orders)if(o.status==='new'&&o.fulfillment==='delivery')o.etaVorschlag=suggestEta(lage,o);
-   return json({orders,abholung:{auswahl:PICKUP_ETA_CHOICES,vorauswahl:pickupPreset(lage.prepMin),aktuell:lage.prepBekannt},lieferung:{schalter:lage.schalter,aufschlag:lage.aufschlag,plan:driverPlan(lage)},printAgent:await getSetting('printAgent').catch(()=>null)||null,me:auth.staff,environment:config.environment});
+   return json({orders,abholung:{auswahl:PICKUP_ETA_CHOICES,vorauswahl:pickupPreset(lage.prepMin),aktuell:lage.prepBekannt},lieferung:{schalter:lage.schalter,aufschlag:lage.aufschlag,plan:driverPlan(lage)},kuechendruck:await getSetting('kuechendruck'),printAgent:await getSetting('printAgent').catch(()=>null)||null,me:auth.staff,environment:config.environment});
   }
   const {body,error}=await readJson(req);if(error)return error;
   if(body.action==='inventory-update'){
@@ -42,6 +42,15 @@ export default async req=>{
    if((await db.query("SELECT 1 FROM nebu_orders WHERE status='enroute' AND fulfillment='delivery' LIMIT 1")).rows.length)return json({error:'Es sind noch Bestellungen unterwegs. Bitte zuerst als zugestellt oder fehlgeschlagen abschließen.'},409);
    await setSetting(db,'fahrerZurueck',new Date(clock.now()).toISOString(),auth.staff.name);await audit(db,{staff:auth.staff,action:'driver_back'});return json({ok:true});
   });
+  // Handdruck vermerken, damit niemand denselben Bon doppelt in die Küche gibt. Ob Papier kam, kann der Browser nicht melden.
+  if(body.action==='kitchen-printed')return await tx(async db=>{
+   if(typeof body.id!=='string'||body.id.length>40)return json({error:'Ungültige Bestellung'},422);
+   const k=(await db.query('SELECT kitchen_print FROM nebu_orders WHERE id=$1 FOR UPDATE',[body.id])).rows[0]?.kitchen_print;
+   if(!k)return json({error:'Bestellung ist noch nicht angenommen.'},409);
+   const neu={...k,manualAt:new Date(clock.now()).toISOString(),manualBy:auth.staff.name,manualCount:(k.manualCount||0)+1};
+   await db.query('UPDATE nebu_orders SET kitchen_print=$2 WHERE id=$1',[body.id,JSON.stringify(neu)]);
+   await audit(db,{staff:auth.staff,action:'kitchen_print',orderId:body.id,detail:{count:neu.manualCount}});return json({kitchenPrint:neu});
+  });
   if(body.action!=='update')return json({error:'Ungültige Aktion'},400);
   if(Object.keys(body).some(k=>!UPDATE_FIELDS.has(k)))return json({error:'Nicht erlaubte Bestelländerung'},422);
   if(typeof body.id!=='string'||body.id.length>40||!Number.isInteger(body.expectedVersion)||body.expectedVersion<0)return json({error:'Ungültige Bestellversion'},422);
@@ -51,7 +60,7 @@ export default async req=>{
    const lage=body.status==='accepted'?await deliverySituation(db,{lock:true}):null; // Sperre vor der Bestellzeile
    const r=await db.query('SELECT * FROM nebu_orders WHERE id=$1 FOR UPDATE',[body.id]);
    if(!r.rows[0])return {status:404,body:{error:'Bestellung nicht gefunden'}};
-   const res=applyStaffUpdate(rowToOrder(r.rows[0]),body,auth.staff);
+   const res=applyStaffUpdate(rowToOrder(r.rows[0]),body,auth.staff,await getSetting('kuechendruck',db));
    if(res.error)return {status:res.status,body:{error:res.error}};
    if(!res.changed)return {status:200,body:{order:staffView(res.order),unchanged:true,alreadyApplied:true}};
    if(res.next==='accepted'&&res.order.fulfillment!=='pickup'){const problem=planAcceptance(lage,res.order);if(problem)return {status:409,body:problem}}

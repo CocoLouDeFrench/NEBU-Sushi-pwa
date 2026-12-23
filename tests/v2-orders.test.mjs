@@ -84,7 +84,7 @@ test('accept: kitchen job queued, audit names the staff member, customer push se
  const t=await staff();const a=await place();
  await request(shop,{body:{action:'push-register',orderId:a.order.id,token:a.token,subscription:{endpoint:'https://push.example/kunde',keys:{p256dh:'x',auth:'y'}}}});
  const r=await upd(t,a.order.id,0,{status:'accepted',eta:45});
- assert.equal(r.status,200);assert.equal(r.order.acceptedBy,'Toto');assert.equal(r.order.kitchenPrint.status,'queued');
+ assert.equal(r.status,200);assert.equal(r.order.acceptedBy,'Toto');assert.equal(r.order.kitchenPrint.status,'manual');
  const audit=(await db.query("SELECT staff_name,action,order_id,detail FROM nebu_audit WHERE action='order_accepted'")).rows[0];
  assert.equal(audit.staff_name,'Toto');assert.equal(audit.order_id,a.order.id);
  assert.ok(!JSON.stringify(audit.detail).includes('Anna'),'keine Kundendaten im Protokoll');

@@ -8,7 +8,7 @@
 //  2. claim vergibt einen Auftrag mit Lease (Sperrfrist); nur abgelaufene Leases werden neu vergeben.
 //  3. ack 'printed' ist idempotent; der Druckdienst führt zusätzlich ein lokales Journal.
 // Der Druckdienst-Token (NEBU_PRINT_AGENT_TOKEN) ist getrennt vom Mitarbeiterzugang; Test und Live haben eigene Tokens.
-import {json,readJson,tx,pool,logError,config,setSetting} from '../lib/core.mjs';
+import {json,readJson,tx,pool,logError,config,getSetting,setSetting} from '../lib/core.mjs';
 import {rowToOrder} from '../lib/orders.mjs';
 
 const enc=new TextEncoder();
@@ -43,6 +43,7 @@ export default async req=>{
    try{await setSetting(pool(),'printAgent',{lastSeenAt:new Date().toISOString(),agentId,printerOk:body.printer?.ok===true,printerDetail:text(body.printer?.detail,160),version:text(body.version,20)},'druckdienst')}catch(e){logError('print heartbeat',e)}
    const printerReady=body.printer&&typeof body.printer.ok==='boolean'?body.printer.ok:undefined;
    return json(await tx(async db=>{
+    if(await getSetting('kuechendruck',db)!=='automatisch')return {jobs:[],waiting:0}; // Handdruck: keine Aufträge
     const now=Date.now(),nowIso=new Date(now).toISOString();
     const rows=(await db.query("SELECT * FROM nebu_orders WHERE kitchen_print IS NOT NULL AND kitchen_print->>'status' IN ('queued','claimed') ORDER BY created_at FOR UPDATE SKIP LOCKED")).rows;
     const jobs=[];let waiting=0;
@@ -76,7 +77,7 @@ export default async req=>{
    // Daten sind beim Drucker, Druck aber nicht bestätigt: NICHT erneut vergeben (Doppeldruck-Schutz), Personal prüft.
    else if(body.result==='unconfirmed'){k.status='unconfirmed';k.sentAt=nowIso;k.agentId=agentId;k.lastError=text(body.error,200)||'Druck nicht bestätigt';delete k.leaseUntil;delete k.nextAttemptAt;out.ok=true}
    else if(k.status==='skipped')return {ok:true};
-   else{k.status='queued';k.lastError=text(body.error,200)||'Druckfehler';k.lastErrorAt=nowIso;k.nextAttemptAt=new Date(Date.now()+retryDelayMs(k.attempts||1)).toISOString();delete k.leaseUntil;out.ok=true;out.retryAt=k.nextAttemptAt}
+   else{k.status=await getSetting('kuechendruck',db)==='automatisch'?'queued':'manual';k.lastError=text(body.error,200)||'Druckfehler';k.lastErrorAt=nowIso;k.nextAttemptAt=new Date(Date.now()+retryDelayMs(k.attempts||1)).toISOString();delete k.leaseUntil;out.ok=true;out.retryAt=k.nextAttemptAt}
    await db.query('UPDATE nebu_orders SET kitchen_print=$2 WHERE id=$1',[row.id,JSON.stringify(k)]);
    return out;
   }));

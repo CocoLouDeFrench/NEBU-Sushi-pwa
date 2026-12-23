@@ -47,7 +47,9 @@ window.nebuAsk={
 window.open=url=>{
  if(url){nebuAsk.alert('Im Testbereich wird WhatsApp nicht geöffnet. Im echten Shop ginge die Bestellung jetzt als Nachricht an NEBU Sushi.');return null}
  return {focus(){},close(){},document:{close(){},write(html){const doc=new DOMParser().parseFromString(html,'text/html');doc.querySelectorAll('nav,script').forEach(n=>n.remove());
-  show(()=>({body:[text('Küchenbon, nur Ansicht. Im Testbereich wird nichts gedruckt.'),make('div',{className:'nebu-bon'},...document.importNode(doc.body,true).childNodes)],ok:'Schließen',value:()=>undefined}))}}};
+  const bon=make('div'),css=[...doc.querySelectorAll('style')].map(s=>s.textContent).join('').replaceAll('body{',':host{display:block;');
+  bon.attachShadow({mode:'open'}).append(make('style',{textContent:css}),...document.importNode(doc.body,true).childNodes);
+  show(()=>({body:[text('Küchenbon, nur Ansicht. Im Testbereich wird nichts gedruckt.'),bon],ok:'Schließen',value:()=>undefined}))}}};
 };
 window.print=()=>nebuAsk.alert('Im Testbereich wird nichts gedruckt.');
 document.addEventListener('click',e=>{const a=e.target.closest?.('a[href]');if(a&&/^(tel|mailto|https?):/.test(a.getAttribute('href'))){e.preventDefault();nebuAsk.alert('Dieser Link ist im Testbereich aus: '+a.getAttribute('href').replace(/^(tel|mailto):/,''))}},true);

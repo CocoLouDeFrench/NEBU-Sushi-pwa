@@ -6,7 +6,11 @@ Holt **angenommene** Bestellungen aus NEBU Control und druckt sie automatisch al
 - Jede Annahme erzeugt genau einen Druckauftrag (`kitchenPrint.jobId`). Doppeldruck-Schutz: Lease auf dem Server + lokales Journal (`C:\ProgramData\NEBU-Druckdienst\journal.json`), das vor dem Senden geschrieben wird.
 - Drucker wird vor und nach dem Druck abgefragt (Papier leer, Deckel offen, offline). Fehlgeschlagene Drucke werden wiederholt (5 s → max. 60 s), solange die Bestellung in der Küche ist (angenommen / in Zubereitung).
 - Internet weg: Aufträge bleiben auf dem Server, Bestätigungen werden nachgeholt.
-- Der Button „Küchenbon drucken“ in NEBU Control bleibt als Backup.
+- **Voreinstellung ist Handdruck.** Der Druckdienst erhält erst Aufträge, wenn der Inhaber in NEBU Control unter 👥 „Küchendruck“ auf „Automatisch“ stellt. Vorher muss der Dienst abgenommen sein.
+- Der Button „Küchenbon drucken“ in NEBU Control funktioniert in beiden Arten.
+
+## Handdruck
+NEBU Control am Restaurant-PC öffnen, Epson-Windows-Treiber mit 80-mm-Rolle als Drucker wählen, Ränder „Keine“, Kopf- und Fußzeilen aus. NEBU Control vermerkt, wer das Druckfenster wann geöffnet hat. Ob Papier kam, kann der Browser nicht melden.
 
 ## Installation
 PowerShell **als Administrator**: `powershell -ExecutionPolicy Bypass -File .\install.ps1`

@@ -77,6 +77,7 @@ export const DEFAULT_SETTINGS={
  retention:{enabled:false,personalDataDays:30},
  disabledProducts:[],
  lieferschalter:{lieferung:true,abholung:true,fahrer:true,sammelfahrten:true},
+ kuechendruck:'manuell', // 'automatisch' erst, wenn der Druckdienst abgenommen ist; vorher erhält er keine Aufträge
  fahrzeitAufschlag:{hin:0,rueck:0}, // Minuten für Verkehr und Parken; der Inhaber stellt sie in NEBU Control ein
  fahrerZurueck:null
 };

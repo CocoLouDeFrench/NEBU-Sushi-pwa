@@ -6,7 +6,7 @@ const {default:admin}=await import('../netlify/functions/staff-admin.mjs');
 const {default:staffApi}=await import('../netlify/functions/nebu-orders.mjs');
 const {default:shop}=await import('../netlify/functions/shop-api.mjs');
 const {default:printer,LEASE_MS}=await import('../netlify/functions/kitchen-print.mjs');
-before(migrate);after(shutdown);beforeEach(reset);
+before(migrate);after(shutdown);beforeEach(async()=>{await reset();await db.query("INSERT INTO nebu_settings(key,value) VALUES('kuechendruck','\"automatisch\"') ON CONFLICT (key) DO UPDATE SET value=excluded.value")});
 
 let t;
 async function staff(){await request(admin,{body:{action:'bootstrap',setupCode:'setup-code-0123456789',name:'Toto',pin:'482915'},ip:freshIp()});t=(await request(login,{body:{action:'login',name:'Toto',pin:'482915'},ip:freshIp()})).token}
@@ -94,4 +94,24 @@ test('heartbeat shown to staff; customer status hides print internals',async()=>
  await agent({action:'claim',printer:{ok:true,detail:'bereit'},version:'1.2.0'});
  const r=await request(staffApi,{method:'GET',token:t});
  assert.equal(r.printAgent.printerOk,true);assert.equal(r.printAgent.version,'1.2.0');
+});
+
+test('Handdruck: Druckdienst erhält nichts, Bon wird mit Name vermerkt, Umschalten entzieht wartende Aufträge',async()=>{
+ await staff();const set=v=>request(admin,{token:t,body:{action:'settings',set:{kuechendruck:v}}});
+ const wartend=await place();await accept(wartend.id);assert.equal((await kp(wartend.id)).status,'queued');
+ assert.equal((await set('kaputt')).status,422);assert.equal((await set('manuell')).kuechendruck,'manuell');
+ assert.equal((await kp(wartend.id)).status,'manual');
+ const a=await place(),mark=()=>request(staffApi,{token:t,body:{action:'kitchen-printed',id:a.id}});
+ assert.equal((await mark()).status,409,'erst nach Annahme');
+ const o=(await accept(a.id)).order;assert.equal(o.kitchenPrint.status,'manual');
+ assert.deepEqual((await agent({action:'claim'})).jobs,[]);
+ assert.equal((await mark()).kitchenPrint.manualBy,'Toto');assert.equal((await mark()).kitchenPrint.manualCount,2);
+ const row=(await db.query('SELECT version FROM nebu_orders WHERE id=$1',[a.id])).rows[0];assert.equal(row.version,o.version,'Vermerk ändert die Bestellversion nicht');
+ assert.equal((await request(staffApi,{body:{action:'kitchen-printed',id:a.id}})).status,403);
+ await set('automatisch');assert.deepEqual((await agent({action:'claim'})).jobs,[],'von Hand gedruckte Bons kommen nicht nachträglich automatisch');
+});
+test('ohne Einstellung gilt Handdruck; scheitert ein laufender Auftrag danach, wird er nicht erneut vergeben',async()=>{
+ await staff();const a=await place();await accept(a.id);const {jobs:[job]}=await agent({action:'claim'});
+ await db.query("DELETE FROM nebu_settings WHERE key='kuechendruck'");
+ await agent({action:'ack',jobId:job.jobId,orderId:a.id,result:'failed',error:'Papier leer'});assert.equal((await kp(a.id)).status,'manual');
 });

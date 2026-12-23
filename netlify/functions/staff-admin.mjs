@@ -76,11 +76,14 @@ export default async req=>{
      if(s.orderingMode!==undefined&&!['online','whatsapp'].includes(s.orderingMode))return json({error:'Ungültiger Bestellweg'},422);
      if(s.retention!==undefined&&(typeof s.retention!=='object'||typeof s.retention.enabled!=='boolean'||!Number.isInteger(s.retention.personalDataDays)||s.retention.personalDataDays<7||s.retention.personalDataDays>365))return json({error:'Löschfrist: 7 bis 365 Tage'},422);
      if(s.fahrzeitAufschlag!==undefined&&!(s.fahrzeitAufschlag&&Object.keys(s.fahrzeitAufschlag).sort().join()==='hin,rueck'&&Object.values(s.fahrzeitAufschlag).every(n=>Number.isInteger(n)&&n>=0&&n<=30)))return json({error:'Zeitaufschlag: ganze Minuten von 0 bis 30, je für Hin- und Rückfahrt'},422);
+     if(s.kuechendruck!==undefined&&!['manuell','automatisch'].includes(s.kuechendruck))return json({error:'Ungültige Druckart'},422);
      await tx(async db=>{
-      for(const key of ['orderingMode','retention','fahrzeitAufschlag'])if(s[key]!==undefined){await setSetting(db,key,s[key],me.name);await audit(db,{staff:me,action:'setting_'+key,detail:{value:s[key]}})}
+      // Zurück auf Handdruck: wartende Aufträge dem Druckdienst entziehen, sonst druckt er sie später doppelt.
+      if(s.kuechendruck==='manuell')await db.query("UPDATE nebu_orders SET kitchen_print=kitchen_print||'{\"status\":\"manual\"}'::jsonb WHERE kitchen_print->>'status'='queued'");
+      for(const key of ['orderingMode','retention','fahrzeitAufschlag','kuechendruck'])if(s[key]!==undefined){await setSetting(db,key,s[key],me.name);await audit(db,{staff:me,action:'setting_'+key,detail:{value:s[key]}})}
      });
     }
-    return json({orderingMode:await getSetting('orderingMode'),retention:await getSetting('retention'),fahrzeitAufschlag:await getSetting('fahrzeitAufschlag'),environment:config.environment});
+    return json({orderingMode:await getSetting('orderingMode'),retention:await getSetting('retention'),fahrzeitAufschlag:await getSetting('fahrzeitAufschlag'),kuechendruck:await getSetting('kuechendruck'),environment:config.environment});
    }
    case 'retention-preview':{
     const ret=await getSetting('retention');
