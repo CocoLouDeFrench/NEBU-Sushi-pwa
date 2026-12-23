@@ -1,18 +1,76 @@
 {
   "hinweis": "Angaben für Impressum, Datenschutz und Kontakt. status: ok = steht so im bestehenden Shop oder ist bestätigt, pruefen = Vorschlag, fehlt = noch offen. Der Live-Build bricht ab, solange nicht alles ok ist.",
   "felder": {
-    "firma":      {"name": "Name des Unternehmens mit Rechtsform", "wert": "NEBU Sushi", "status": "pruefen", "quelle": "Shop, Rechtsform fehlt"},
-    "inhaber":    {"name": "Inhaber oder vertretungsberechtigte Person", "wert": "", "status": "fehlt"},
-    "strasse":    {"name": "Straße", "wert": "Derendorfer Straße 9", "status": "ok"},
-    "ort":        {"name": "Ort", "wert": "40479 Düsseldorf", "status": "ok"},
-    "telefon":    {"name": "Telefon", "wert": "0157 30642210", "status": "pruefen", "quelle": "WhatsApp-Nummer des Shops und NEBU-Speisekarte"},
-    "email":      {"name": "E-Mail", "wert": "info@nebusushi.com", "status": "pruefen", "quelle": "Voreinstellung im Schlüssel-Werkzeug"},
-    "ustId":      {"name": "Umsatzsteuer-ID", "wert": "", "status": "fehlt"},
-    "register":   {"name": "Registergericht und Nummer (oder „kein Registereintrag“)", "wert": "", "status": "fehlt"},
-    "schlichtung":{"name": "Teilnahme an der Verbraucherschlichtung", "wert": "Wir nehmen nicht an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teil und sind dazu nicht verpflichtet.", "status": "pruefen", "quelle": "üblicher Text"},
-    "loeschfrist":{"name": "Löschfrist für Kundendaten", "wert": "", "status": "fehlt"},
-    "hoster":     {"name": "Vertrag zur Auftragsverarbeitung mit Netlify", "wert": "", "status": "fehlt"},
-    "rechtspruefung":{"name": "Rechtliche Prüfung der Datenschutzerklärung", "wert": "", "status": "fehlt"},
-    "allergene":  {"name": "Allergene und Zusatzstoffe je Gericht", "wert": "", "status": "fehlt"}
+    "firma": {
+      "name": "Name des Unternehmens",
+      "wert": "NEBU Sushi & More",
+      "status": "ok",
+      "quelle": "Impressum auf www.nebusushi.com, abgerufen am 23.12.2026"
+    },
+    "inhaber": {
+      "name": "Inhaber",
+      "wert": "",
+      "status": "fehlt",
+      "quelle": "steht im Impressum auf www.nebusushi.com, wird erst mit Freigabe des Inhabers in dieses öffentliche Repository eingetragen"
+    },
+    "strasse": {
+      "name": "Straße",
+      "wert": "Derendorfer Straße 9",
+      "status": "ok"
+    },
+    "ort": {
+      "name": "Ort",
+      "wert": "40479 Düsseldorf",
+      "status": "ok"
+    },
+    "telefon": {
+      "name": "Telefon",
+      "wert": "0157 30642210",
+      "status": "ok",
+      "quelle": "Impressum auf www.nebusushi.com, abgerufen am 23.12.2026"
+    },
+    "email": {
+      "name": "E-Mail",
+      "wert": "info@nebusushi.com",
+      "status": "ok",
+      "quelle": "Impressum auf www.nebusushi.com, abgerufen am 23.12.2026"
+    },
+    "ustId": {
+      "name": "Umsatzsteuer-ID (falls vorhanden)",
+      "wert": "",
+      "status": "fehlt"
+    },
+    "register": {
+      "name": "Handelsregister (Gericht und Nummer, oder „nicht eingetragen“)",
+      "wert": "nicht eingetragen",
+      "status": "pruefen",
+      "quelle": "Impressum auf www.nebusushi.com nennt kein Register"
+    },
+    "schlichtung": {
+      "name": "Teilnahme an der Verbraucherschlichtung",
+      "wert": "Wir nehmen nicht an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teil und sind dazu nicht verpflichtet.",
+      "status": "pruefen",
+      "quelle": "üblicher Text"
+    },
+    "loeschfrist": {
+      "name": "Löschfrist für Kundendaten",
+      "wert": "",
+      "status": "fehlt"
+    },
+    "hoster": {
+      "name": "Vertrag zur Auftragsverarbeitung mit Netlify",
+      "wert": "",
+      "status": "fehlt"
+    },
+    "rechtspruefung": {
+      "name": "Rechtliche Prüfung der Datenschutzerklärung",
+      "wert": "",
+      "status": "fehlt"
+    },
+    "allergene": {
+      "name": "Allergene und Zusatzstoffe je Gericht",
+      "wert": "",
+      "status": "fehlt"
+    }
   }
 }

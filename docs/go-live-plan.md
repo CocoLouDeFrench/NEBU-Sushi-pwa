@@ -25,7 +25,7 @@ Stand: 2026-11-19. Ziel: Kunden bestellen auf shop.nebusushi.com, das Team nimmt
 - Automatischer Abgleich: alle 76 Shop-Artikel und Preise stimmen mit dem Server-Katalog überein (Test schlägt fehl, falls im Shop ein Preis geändert wird, ohne den Katalog anzupassen).
 
 ## Pflichtpunkte vor der Freischaltung (deine Entscheidung / Zuarbeit)
-1. **Impressum, Datenschutz, Kontakt:** Seiten und Fußzeile sind eingebaut, der bisherige Shop enthielt selbst keine Texte. Alle Angaben stehen in `shop-addon/betreiber.json`. Offene Angaben erscheinen gelb markiert, und der Live-Build bricht ab, solange nicht jede Angabe auf `ok` steht. Den Datenschutztext vor dem Start rechtlich prüfen lassen.
+1. **Impressum, Datenschutz, Kontakt:** Seiten und Fußzeile sind eingebaut, der bisherige Shop enthielt selbst keine Texte. Firma, Anschrift, Telefon und E-Mail stammen aus dem Impressum von www.nebusushi.com (23.12.2026). Die Datenschutzerklärung dort nennt weder Online-Bestellung noch Netlify, Adressprüfung oder WhatsApp, deshalb hat der Shop einen eigenen Entwurf. Alle Angaben stehen in `shop-addon/betreiber.json`. Offene Angaben erscheinen gelb markiert, und der Live-Build bricht ab, solange nicht jede Angabe auf `ok` steht. Den Datenschutztext vor dem Start rechtlich prüfen lassen.
 2. **Löschfrist** festlegen (ggf. Steuerberater) und in NEBU Control einschalten.
 3. **AVV mit Netlify** prüfen/abschließen.
 4. **Adressprüfung für Lieferung:** nutzt die öffentlichen Dienste OpenStreetMap-Nominatim und OSRM-Demo-Server. Für geringe Mengen geeignet, aber ohne Verfügbarkeitszusage. Alternative später: eigener Kartendienst-Schlüssel.

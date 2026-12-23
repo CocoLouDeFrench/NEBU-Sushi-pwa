@@ -32,15 +32,19 @@ ${n?'<p class="entwurf"><strong>Entwurf, nicht veröffentlicht.</strong> Gelb ma
 </main></body></html>
 `};
 export const impressum=f=>seite(f,'Impressum',`<h2>Angaben nach § 5 DDG</h2>
-<p>${feld(f,'firma')}<br>${feld(f,'inhaber')}<br>${feld(f,'strasse')}<br>${feld(f,'ort')}</p>
+<p>${feld(f,'firma')}<br>Inhaber: ${feld(f,'inhaber')}<br>${feld(f,'strasse')}<br>${feld(f,'ort')}</p>
 <h2>Kontakt</h2>
 <p>Telefon: ${feld(f,'telefon')}<br>E-Mail: ${feld(f,'email')}</p>
 <h2>Register und Umsatzsteuer</h2>
 <p>Register: ${feld(f,'register')}<br>Umsatzsteuer-ID nach § 27a UStG: ${feld(f,'ustId')}</p>
+<h2>Inhaltlich verantwortlich</h2>
+<p>${feld(f,'inhaber')}, Anschrift wie oben</p>
 <h2>Verbraucherstreitbeilegung</h2>
-<p>${feld(f,'schlichtung')}</p>`);
+<p>${feld(f,'schlichtung')}</p>
+<h2>Haftung für Links</h2>
+<p>Trotz sorgfältiger inhaltlicher Kontrolle übernehmen wir keine Haftung für die Inhalte externer Links. Für den Inhalt der verlinkten Seiten sind ausschließlich deren Betreiber verantwortlich.</p>`);
 export const datenschutz=f=>seite(f,'Datenschutz',`${f.rechtspruefung.status==='ok'?'':'<p><mark>Text vor der Veröffentlichung rechtlich prüfen lassen</mark></p>\n'}<h2>Verantwortlich</h2>
-<p>${feld(f,'firma')}, ${feld(f,'inhaber')}, ${feld(f,'strasse')}, ${feld(f,'ort')}<br>E-Mail: ${feld(f,'email')}, Telefon: ${feld(f,'telefon')}</p>
+<p>${feld(f,'firma')}, Inhaber: ${feld(f,'inhaber')}, ${feld(f,'strasse')}, ${feld(f,'ort')}<br>E-Mail: ${feld(f,'email')}, Telefon: ${feld(f,'telefon')}</p>
 <h2>Aufruf der Seite</h2>
 <p>Der Shop liegt bei Netlify, Inc. (USA). Beim Aufruf verarbeitet Netlify technisch nötige Daten wie IP-Adresse, Zeitpunkt und aufgerufene Seite, damit die Seite ausgeliefert wird und sicher bleibt (Art. 6 Abs. 1 lit. f DSGVO). Vertrag zur Auftragsverarbeitung und Grundlage der Übermittlung in die USA: ${feld(f,'hoster')}</p>
 <h2>Online-Bestellung</h2>
