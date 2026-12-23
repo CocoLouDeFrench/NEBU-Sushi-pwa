@@ -9,7 +9,7 @@ const skip=!JSDOM&&'jsdom fehlt';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
 const build=env=>execFileSync(process.execPath,[path.join(ROOT,'scripts/build.mjs')],{env:{...process.env,NEBU_ENV:env},encoding:'utf8'});
 
-async function boot({config,createResponse,configFails=false}){
+async function boot({config,createResponse,configFails=false,quote={eligible:true,fee:2,minimum:0,km:1},dropFirst=false}){
  build('test');
  const html=fs.readFileSync(path.join(ROOT,'dist/shop.html'),'utf8').replace('<script src="/nebu-online.js" defer></script>','');
  const addon=fs.readFileSync(path.join(ROOT,'dist/nebu-online.js'),'utf8');
@@ -20,12 +20,15 @@ async function boot({config,createResponse,configFails=false}){
   w.fetch=async(url,init={})=>{url=String(url);const body=init.body?JSON.parse(init.body):null;calls.push({url,body});
    const res=(s,o)=>new w.Response(JSON.stringify(o),{status:s,headers:{'content-type':'application/json'}});
    if(url.includes('shop-api')&&body.action==='config'){if(configFails)throw new TypeError('offline');return res(200,config)}
+   if(url.endsWith('delivery-check'))return res(200,quote);
+   if(url.includes('shop-api')&&body.action==='create'&&dropFirst){dropFirst=false;throw new TypeError('network')}
    if(url.includes('shop-api')&&body.action==='create')return res(...createResponse);
    if(url.endsWith('shop-product-map.json'))return new w.Response(map,{status:200});
    if(url.includes('menu-state'))return res(200,{statusMode:'open',prepTime:'ca. 35 Minuten',soldOut:[]});
    return res(404,{});
   };
-  w.confirm=()=>true;w.alert=()=>{};w.open=(u)=>calls.push({url:'OPEN '+u});
+  w.TextEncoder=TextEncoder;Object.defineProperty(w,'crypto',{value:globalThis.crypto,configurable:true});
+  w.confirm=m=>{calls.push({url:'CONFIRM',text:m});return true};w.alert=()=>{};w.open=(u)=>calls.push({url:'OPEN '+u});
  }});
  const w=dom.window;
  await new Promise(r=>setTimeout(r,50));
@@ -83,6 +86,30 @@ test('online mode: delivery needs address; server error shown; closed shop disab
  addFirst(c,1);
  assert.equal(c.d.getElementById('nebuSubmit').disabled,true);
  assert.match(c.d.getElementById('cartContent').textContent,/16:00–21:00/);
+});
+
+test('delivery: fee and final total are shown before ordering; below minimum nothing is sent',{skip},async()=>{
+ const start=async quote=>{const t=await boot({config:{orderingMode:'online',accepting:true,disabled:[]},createResponse:[422,{error:'x'}],quote});addFirst(t,2);
+  [...t.d.querySelectorAll('.pickup-mode-button')].find(b=>b.textContent==='Lieferung').click();
+  t.d.getElementById('customerName').value='Ben';t.d.getElementById('customerPhone').value='0211 7654321';
+  const a=t.d.getElementById('nebuAddress');a.value='Teststraße 1, 40479';a.dispatchEvent(new t.w.Event('input'));
+  t.d.getElementById('nebuSubmit').click();await new Promise(r=>setTimeout(r,60));return t};
+ const ok=await start({eligible:true,fee:3.5,minimum:0,km:2});
+ assert.match(ok.calls.find(c=>c.url==='CONFIRM').text,/Liefergebühr: 3,50 €\nGesamt: 13,10 €/);
+ const low=await start({eligible:true,fee:2,minimum:30,km:1});
+ assert.match(low.d.getElementById('nebuMsg').textContent,/Mindestbestellwert.*30,00/);
+ assert.ok(!low.calls.some(c=>c.url==='CONFIRM'||c.body?.action==='create'));assert.equal(low.d.getElementById('nebuSubmit').disabled,false);
+});
+
+test('connection lost while sending: retry reuses the same request ID and status token',{skip},async()=>{
+ const t=await boot({config:{orderingMode:'online',accepting:true,disabled:[]},createResponse:[422,{error:'x'}],dropFirst:true});addFirst(t,1);
+ t.d.getElementById('customerName').value='Anna';t.d.getElementById('customerPhone').value='0211 1234567';
+ const send=async()=>{t.d.getElementById('nebuSubmit').click();await new Promise(r=>setTimeout(r,60))};
+ await send();assert.match(t.d.getElementById('nebuMsg').textContent,/nicht doppelt/);await send();
+ t.d.getElementById('orderNote').value='andere Bestellung';await send();
+ const c=t.calls.filter(c=>c.body?.action==='create').map(c=>c.body);assert.equal(c.length,3);
+ assert.equal(c[0].requestId,c[1].requestId);assert.equal(c[0].statusToken,c[1].statusToken);assert.match(c[0].statusToken,/^[A-Za-z0-9_-]{43}$/);
+ assert.notEqual(c[2].requestId,c[0].requestId,'geänderte Bestellung = neue Kennung');
 });
 
 test('live build: shop at /, control under /control/, no test pages, noindex for internal pages',()=>{

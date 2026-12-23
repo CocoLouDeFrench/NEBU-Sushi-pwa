@@ -3,13 +3,28 @@
 // wird der WhatsApp-Abschnitt im Warenkorb durch das Online-Formular ersetzt.
 // Fällt der Server aus oder steht der Schalter auf WhatsApp, bleibt alles wie bisher (WhatsApp-Bestellung).
 (()=>{'use strict';
-const API='/.netlify/functions/shop-api';
-const ORDER_KEY='nebu-order';
+const API='/.netlify/functions/shop-api',QUOTE_API='/.netlify/functions/delivery-check';
+const ORDER_KEY='nebu-order',PENDING_KEY='nebu-pending';
 let cfg=null,idMap=null,busy=false;
 const form={fulfillment:'pickup',email:'',address:'',bell:'',floor:''};
 const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props)){if(k==='on')for(const [ev,fn] of Object.entries(v))e.addEventListener(ev,fn);else if(k==='style')e.setAttribute('style',v);else if(k in e)e[k]=v;else e.setAttribute(k,v)}for(const c of kids.flat())if(c!=null)e.append(c instanceof Node?c:document.createTextNode(String(c)));return e};
 const euroFmt=n=>Number(n).toFixed(2).replace('.',',')+' €';
-async function post(body){const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});let d={};try{d=await r.json()}catch{}return {ok:r.ok,status:r.status,data:d}}
+async function post(body,url=API){const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});let d={};try{d=await r.json()}catch{}return {ok:r.ok,status:r.status,data:d}}
+
+// Gleiche Bestellung = gleiche Kennung: Nach einem Verbindungsabbruch erzeugt „erneut versuchen“ keine zweite Bestellung.
+let pending=null;
+async function attemptFor(content){
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(content)));
+ const key=btoa(String.fromCharCode(...new Uint8Array(digest)));
+ try{pending=pending||JSON.parse(sessionStorage.getItem(PENDING_KEY)||'null')}catch{}
+ if(!pending||pending.key!==key||Date.now()-pending.at>30*60000){
+  const token=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  pending={key,requestId:crypto.randomUUID(),statusToken:token,at:Date.now()};
+  try{sessionStorage.setItem(PENDING_KEY,JSON.stringify(pending))}catch{}
+ }
+ return {requestId:pending.requestId,statusToken:pending.statusToken};
+}
+const clearAttempt=()=>{pending=null;try{sessionStorage.removeItem(PENDING_KEY)}catch{}};
 
 async function init(){
  try{const r=await post({action:'config'});if(!r.ok)return;cfg=r.data}catch{return}
@@ -63,22 +78,35 @@ async function submit(){
  const lines=entries.map(([key,item])=>({id:idMap.get(key),qty:item.quantity}));
  if(lines.some(l=>!l.id))return setMsg('Ein Artikel konnte nicht zugeordnet werden. Bitte Seite neu laden oder telefonisch bestellen.');
  const total=entries.reduce((s,[,i])=>s+i.price*i.quantity,0);
- if(!window.confirm('Bitte kurz prüfen:\n\n'+(form.fulfillment==='delivery'?'Lieferung an: '+form.address.trim():'Abholung im Restaurant')+'\nName: '+customer+'\nTelefon: '+phone+'\nWarenwert: '+euroFmt(total)+(form.fulfillment==='delivery'?' zzgl. Liefergebühr':'')+'\n\nJetzt zahlungspflichtig bestellen?'))return;
- busy=true;const btn=document.getElementById('nebuSubmit');if(btn){btn.disabled=true;btn.textContent='Wird gesendet …'}setMsg('');
+ busy=true;const btn=document.getElementById('nebuSubmit');if(btn)btn.disabled=true;setMsg('');
+ const release=()=>{busy=false;const b=document.getElementById('nebuSubmit');if(b){b.disabled=!cfg.accepting;b.textContent='Zahlungspflichtig bestellen'}};
+ let fee=0;
+ if(form.fulfillment==='delivery'){
+  // Liefergebühr und Endpreis stehen fest, bevor zahlungspflichtig bestellt wird.
+  if(btn)btn.textContent='Adresse wird geprüft …';
+  let q;try{q=await post({address:form.address.trim()},QUOTE_API)}catch{release();return setMsg('Keine Verbindung. Bitte erneut versuchen oder telefonisch bestellen.')}
+  const problem=!q.ok||typeof q.data.eligible!=='boolean'?(q.data.error||'Die Lieferadresse konnte gerade nicht geprüft werden.'):!q.data.eligible?q.data.message:total<q.data.minimum?'Mindestbestellwert für diese Adresse: '+euroFmt(q.data.minimum)+'.':'';
+  if(problem){release();return setMsg(problem+' Du kannst stattdessen „Abholung“ wählen.')}
+  fee=q.data.fee;
+ }
+ if(!window.confirm('Bitte kurz prüfen:\n\n'+(form.fulfillment==='delivery'?'Lieferung an: '+form.address.trim():'Abholung im Restaurant')+'\nName: '+customer+'\nTelefon: '+phone+'\nWarenwert: '+euroFmt(total)+(form.fulfillment==='delivery'?'\nLiefergebühr: '+euroFmt(fee):'')+'\nGesamt: '+euroFmt(total+fee)+'\n\nJetzt zahlungspflichtig bestellen?')){release();return}
+ if(btn)btn.textContent='Wird gesendet …';
  try{
-  const body={action:'create',requestId:crypto.randomUUID(),customer,phone,email:form.email.trim(),notes,fulfillment:form.fulfillment,cart:lines};
+  const body={action:'create',customer,phone,email:form.email.trim(),notes,fulfillment:form.fulfillment,cart:lines};
   if(form.fulfillment==='delivery')Object.assign(body,{address:form.address.trim(),bell:form.bell.trim(),floor:form.floor.trim()});
   const hp=val('nebuWebsite');if(hp)body.website=hp;
+  Object.assign(body,await attemptFor(body));
   const r=await post(body);
   if(r.ok&&r.data.order&&r.data.token){
+   clearAttempt();
    try{localStorage.setItem(ORDER_KEY,JSON.stringify({id:r.data.order.id,token:r.data.token,at:Date.now()}))}catch{}
    try{for(const k of Object.keys(cart))delete cart[k];if(typeof updateCartIndicators==='function')updateCartIndicators()}catch{}
    location.href='/bestellung.html';return;
   }
   if(r.status===409&&r.data.orderingMode==='whatsapp'){setMsg('Online-Bestellung ist gerade nicht aktiv. Die Seite wird neu geladen – bitte per WhatsApp bestellen.');setTimeout(()=>location.reload(),2500);return}
   setMsg((r.data.error||'Bestellung fehlgeschlagen.')+(r.data.offerPickup?' Du kannst stattdessen „Abholung“ wählen.':''));
- }catch{setMsg('Keine Verbindung. Bitte erneut versuchen oder telefonisch bestellen.')}
- finally{busy=false;const b=document.getElementById('nebuSubmit');if(b&&b.textContent==='Wird gesendet …'){b.disabled=!cfg.accepting;b.textContent='Zahlungspflichtig bestellen'}}
+ }catch{setMsg('Verbindung unterbrochen. Bitte erneut auf „Zahlungspflichtig bestellen“ tippen – die Bestellung wird dabei nicht doppelt angelegt.')}
+ finally{release()}
 }
 
 function activeOrderBanner(){

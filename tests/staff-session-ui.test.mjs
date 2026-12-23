@@ -6,7 +6,7 @@ const skip=!JSDOM&&'jsdom nicht installiert (npm i --no-save jsdom@24)';
 const html=readFileSync(new URL('../push-test/index.html',import.meta.url),'utf8');
 function boot({loginOk=true,renewable=false,device=null,deviceValid=true}={}){
  let now=Date.UTC(2026,10,19,12,0,0);const timers=[];
- const calls=[];let orders=[{id:'T1',status:'new',fulfillment:'delivery',version:0,customer:'Anna',phone:'0211123456',address:'Kö 1',items:[{name:'Maki',qty:1,price:5}],total:5,paymentReceived:false,createdAt:new Date(now).toISOString()},
+ const calls=[],logins=[];let orders=[{id:'T1',status:'new',fulfillment:'delivery',version:0,customer:'Anna',phone:'0211123456',address:'Kö 1',items:[{name:'Maki',qty:1,price:5}],total:5,paymentReceived:false,createdAt:new Date(now).toISOString()},
   {id:'T2',status:'enroute',fulfillment:'delivery',version:3,customer:'Ben',phone:'0211654321',address:'Kö 2',items:[],total:9,paymentReceived:true,paymentReversed:false,paymentHistory:[{at:new Date(now).toISOString(),from:false,to:true,orderStatus:'enroute',reason:null}],createdAt:new Date(now).toISOString()}];
  let serverRejects=false;let prompts=[];let confirms=true;
  const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://nebu-iphone-push-test.netlify.app/',beforeParse(w){
@@ -15,7 +15,7 @@ function boot({loginOk=true,renewable=false,device=null,deviceValid=true}={}){
   w.setInterval=(fn,ms)=>{timers.push({fn,ms,next:now+ms});return timers.length};w.setTimeout=(fn)=>{fn();return 0};
   w.alert=m=>calls.push(['alert',m]);w.confirm=()=>confirms;w.prompt=()=>prompts.shift()??null;
   w.navigator.vibrate=()=>true;w.Response=globalThis.Response;
-  w.fetch=async(url,init={})=>{url=String(url);const b=init.body?JSON.parse(init.body):null;calls.push([url,b&&b.action||init.method||'GET',(init.headers||{}).authorization||null]);
+  w.fetch=async(url,init={})=>{url=String(url);const b=init.body?JSON.parse(init.body):null;if(b&&b.action==='login')logins.push(b);calls.push([url,b&&b.action||init.method||'GET',(init.headers||{}).authorization||null]);
    const res=(st,obj)=>new w.Response(JSON.stringify(obj),{status:st,headers:{'content-type':'application/json'}});
    const ends=new Date(Date.UTC(2026,10,20,0,0,0)).toISOString();
    if(url.endsWith('staff-login')&&renewable&&b&&b.action==='renew'){calls.push(['RENEW',b.refreshToken||null]);if(b.refreshToken)return b.refreshToken==='dev-ok'&&deviceValid?res(200,{token:'tok'+now,expiresInSeconds:1800,refreshToken:'dev-ok',sessionEndsAt:ends}):res(403,{error:'Sitzung abgelaufen'});return res(403,{error:'Sitzung abgelaufen'})}
@@ -33,8 +33,8 @@ function boot({loginOk=true,renewable=false,device=null,deviceValid=true}={}){
  const w=dom.window,d=w.document;
  const advance=async ms=>{const end=now+ms;while(true){const t=timers.filter(t=>t.next<=end).sort((a,b)=>a.next-b.next)[0];if(!t)break;now=t.next;t.next+=t.ms;await t.fn();await new Promise(r=>setImmediate(r))}now=end;await new Promise(r=>setImmediate(r))};
  const flush=()=>new Promise(r=>setTimeout(r,20));
- const login=async key=>{d.getElementById('loginName').value='Mia';d.getElementById('loginKey').value=key;d.getElementById('loginForm').dispatchEvent(new w.Event('submit',{cancelable:true}));await flush();await flush()};
- return {w,d,calls,advance,flush,login,setReject:v=>serverRejects=v,prompts,setConfirm:v=>confirms=v,orders};
+ const login=async key=>{if(d.getElementById('loginNameRow').hidden)d.getElementById('useStaffName').click();d.getElementById('loginName').value='Mia';d.getElementById('loginKey').value=key;d.getElementById('loginForm').dispatchEvent(new w.Event('submit',{cancelable:true}));await flush();await flush()};
+ return {w,d,calls,logins,advance,flush,login,setReject:v=>serverRejects=v,prompts,setConfirm:v=>confirms=v,orders};
 }
 const txt=(d,id)=>d.getElementById(id).textContent;
 
@@ -49,6 +49,16 @@ test('login, countdown, auto-polling with bearer token',{skip},async()=>{
  assert.equal(t.d.getElementById('loginOverlay').hidden,true);assert.match(txt(t.d,'sessionInfo'),/Angemeldet · noch 30 Min/);
  assert.match(txt(t.d,'remoteorders'),/T1|Anna/);assert.equal(t.d.getElementById('teamButton').hidden,true,'Mitarbeiter sieht keinen Team-Bereich');assert.equal(t.d.getElementById('loginKey').value,'');assert.equal(t.d.getElementById('testkey').value,'');
  const before=t.calls.length;await t.advance(10000);assert.ok(t.calls.slice(before).some(c=>c[0].includes('nebu-orders')&&c[2]==='Bearer tok'+Date.UTC(2026,10,19,12,0,0)));
+});
+test('owner signs in with PIN only; staff name is remembered on the device',{skip},async()=>{
+ const t=boot({renewable:true});t.d.getElementById('sessionButton').click();
+ assert.equal(t.d.getElementById('loginNameRow').hidden,true,'Inhaber: nur PIN');
+ t.d.getElementById('loginKey').value='richtig';t.d.getElementById('loginForm').dispatchEvent(new t.w.Event('submit',{cancelable:true}));await t.flush();await t.flush();
+ assert.equal(t.logins.at(-1).codeOnly,true);assert.equal(t.logins.at(-1).name,undefined);assert.equal(t.d.getElementById('loginOverlay').hidden,true);
+ t.d.getElementById('sessionButton').click();await t.flush();t.d.getElementById('sessionButton').click();
+ await t.login('richtig');assert.equal(t.logins.at(-1).name,'Mia');assert.equal(t.logins.at(-1).codeOnly,undefined);
+ t.d.getElementById('sessionButton').click();await t.flush();t.d.getElementById('sessionButton').click();
+ assert.equal(t.d.getElementById('loginNameRow').hidden,false);assert.equal(t.d.getElementById('loginName').value,'Mia');
 });
 test('wrong code shows error, no session',{skip},async()=>{
  const t=boot();t.d.getElementById('sessionButton').click();await t.login('falsch');

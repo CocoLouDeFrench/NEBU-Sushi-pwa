@@ -40,6 +40,16 @@ async function limited(req,name,limits){
  return false;
 }
 
+// Der Shop darf sein geheimes Status-Token selbst erzeugen (256 Bit). Nur damit lässt sich nach einem
+// Verbindungsabbruch dieselbe Bestellung wiederfinden; ohne passendes Token bleibt es bei 409.
+const ownToken=body=>/^[A-Za-z0-9_-]{43}$/.test(body.statusToken||'')?body.statusToken:null;
+async function alreadyReceived(body){
+ const token=ownToken(body);if(!token)return null;
+ const row=(await pool().query('SELECT * FROM nebu_orders WHERE request_id=$1',[String(body.requestId||'')])).rows[0];
+ if(!row||row.token_hash!==await tokenHash(token)||new Date(row.token_expires_at)<=new Date())return null;
+ return json({order:customerView(rowToOrder(row)),token,alreadyReceived:true});
+}
+
 async function create(req,body){
  const trusted=config.testCustomerKey&&req.headers.get('x-nebu-test-key')===config.testCustomerKey;
  if(!trusted){
@@ -48,6 +58,8 @@ async function create(req,body){
   if(await limited(req,'order',limits))return json({error:'Zu viele Bestellungen in kurzer Zeit. Bitte später erneut versuchen oder telefonisch bestellen.'},429);
   if(body.website||body.company)return json({error:'Bestellung konnte nicht verarbeitet werden.'},422);
  }
+ // Vor allen weiteren Prüfungen: Auch wenn der Shop inzwischen geschlossen ist, bleibt die gespeicherte Bestellung auffindbar.
+ const known=await alreadyReceived(body);if(known)return known;
  if((await getSetting('orderingMode'))!=='online'&&config.environment==='live')return json({error:'Online-Bestellung ist gerade nicht aktiv. Bitte per WhatsApp oder telefonisch bestellen.',orderingMode:'whatsapp'},409);
  const state=await shopState();
  const open=acceptingNow(state,config.environment);
@@ -79,7 +91,7 @@ async function create(req,body){
  }
  const pk=phoneKey(phone),ak=fulfillment==='delivery'?addressKey(address):null;
  const fee=fulfillment==='pickup'?0:delivery.fee;
- const token=newCustomerToken();
+ const token=ownToken(body)||newCustomerToken();
  const now=new Date();
  const result=await tx(async db=>{
   if((await db.query('SELECT 1 FROM nebu_orders WHERE request_id=$1',[requestId])).rows.length)return {conflict:true};
@@ -105,7 +117,7 @@ async function create(req,body){
   }
   throw Error('Keine freie Bestellnummer');
  });
- if(result.conflict)return json({error:'Diese Bestellung wurde bereits gesendet. Bitte Bestellstatus prüfen.'},409);
+ if(result.conflict)return await alreadyReceived(body)||json({error:'Diese Bestellung wurde bereits gesendet. Bitte Bestellstatus prüfen.'},409);
  const o=result.order;
  let push='not-registered';
  try{

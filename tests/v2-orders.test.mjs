@@ -46,6 +46,16 @@ test('same requestId twice creates exactly one order (also in parallel)',async()
  assert.equal((await db.query('SELECT count(*)::int n FROM nebu_orders')).rows[0].n,1);
 });
 
+test('retry after connection loss returns the same order only to the holder of its status token',async()=>{
+ const statusToken='A'.repeat(43),body=order({statusToken}),ip=freshIp();
+ const first=await request(shop,{body,ip});assert.equal(first.status,201);assert.equal(first.token,statusToken);
+ const again=await request(shop,{body,ip});
+ assert.equal(again.status,200,JSON.stringify(again));assert.equal(again.alreadyReceived,true);assert.equal(again.order.id,first.order.id);assert.equal(again.token,statusToken);
+ const parallel=order({statusToken:'C'.repeat(43)}),both=await Promise.all([1,2].map(()=>request(shop,{body:parallel,ip})));
+ assert.equal(both[0].order.id,both[1].order.id,'gleichzeitige Wiederholung = dieselbe Bestellung');
+ for(const other of ['B'.repeat(43),undefined,'kurz']){const r=await request(shop,{body:{...body,statusToken:other},ip});assert.equal(r.status,409);assert.equal(r.order,undefined);assert.equal(r.token,undefined)}
+ assert.equal((await db.query('SELECT count(*)::int n FROM nebu_orders')).rows[0].n,2);
+});
 test('public order throttle is atomic per IP',async()=>{
  const ip=freshIp();
  const res=await Promise.all(Array.from({length:25},()=>request(shop,{body:order(),ip})));
@@ -170,8 +180,10 @@ test('new staff push device receives new-order notifications; stale endpoints ar
 });
 
 test('old shop admin stays in charge: closed status and sold-out keys are respected',async()=>{
+ const stored=order({statusToken:'D'.repeat(43)}),before=await request(shop,{body:stored,ip:freshIp()});assert.equal(before.status,201);
  shopAdmin.state={statusMode:'closed',prepTime:'ca. 50 Minuten',soldOut:[]};
  let r=await request(shop,{body:order(),ip:freshIp()});assert.equal(r.status,409);assert.match(r.error,/keine Bestellungen/);
+ r=await request(shop,{body:stored,ip:freshIp()});assert.equal(r.status,200,'gespeicherte Bestellung bleibt auch nach Ladenschluss auffindbar');assert.equal(r.order.id,before.order.id);
  const cfg=await request(shop,{body:{action:'config'}});assert.equal(cfg.accepting,false);assert.equal(cfg.prepTime,'ca. 50 Minuten');
  shopAdmin.state={statusMode:'open',soldOut:['Maki||Maguro Maki']};
  const {lookup}=await import('../netlify/functions/nebu-catalog.mjs');
