@@ -22,7 +22,8 @@ Stand: 2026-11-19 (TEST-Branch `test/iphone-push-bestellcenter`). Code-Review-Li
 
 ## Offen / nicht durch Code lösbar
 - [ ] Unabhängige Sicherheitsprüfung und rechtliche Datenschutzprüfung vor Echtbetrieb (empfohlen).
-- [ ] Auftragsverarbeitungsvertrag (AVV) mit Netlify (Hosting, Datenbank) prüfen/abschließen; Datenschutzerklärung ergänzen (Bestelldaten, Push-Benachrichtigungen, ggf. OpenStreetMap-Adressprüfung bei Lieferung).
+- [x] Auftragsverarbeitungsvertrag (AVV) mit Netlify (Hosting, Datenbank): Bestandteil des Self-Service-Vertrags, vom Inhaber am 23.12.2026 bestätigt.
+- [ ] Datenschutzerklärung rechtlich prüfen lassen (Bestelldaten, Push-Benachrichtigungen, ggf. OpenStreetMap-Adressprüfung bei Lieferung).
 - [ ] Löschfrist: Entwurf 30 Tage, Ausnahmen für Rechnungen und Reklamationen sind eingebaut. Freigabe durch Steuerberatung, dann in NEBU Control einschalten.
 - [ ] Backups/Wiederherstellung der Live-Datenbank testen; Notfallablauf „zurück zu WhatsApp“ einmal üben.
 

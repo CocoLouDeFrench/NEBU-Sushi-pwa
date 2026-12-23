@@ -64,8 +64,8 @@
     "hoster": {
       "name": "Vertrag zur Auftragsverarbeitung mit Netlify",
       "wert": "Es gilt der Vertrag zur Auftragsverarbeitung von Netlify (Data Processing Agreement) als Teil der Nutzungsbedingungen, mit EU-Standardvertragsklauseln.",
-      "status": "pruefen",
-      "quelle": "Mitteilung von Netlify zu den Nutzungsbedingungen 2023, Fassung noch nicht selbst geprüft"
+      "status": "ok",
+      "quelle": "Inhaber, 23.12.2026: Das Netlify Data Processing Agreement (https://www.netlify.com/pdf/netlify-dpa.pdf) ist Bestandteil des Self-Service-Vertrags"
     },
     "rechtspruefung": {
       "name": "Rechtliche Prüfung der Datenschutzerklärung",
