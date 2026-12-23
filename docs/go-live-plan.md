@@ -58,7 +58,7 @@ Datenbank: Netlify Database im Live-Projekt aktivieren (eigene Datenbank, Migrat
 **Testprojekt:** zusätzlich `NEBU_OWNER_SETUP_CODE` setzen, damit nach dem nächsten Test-Deploy der Inhaber-Zugang angelegt werden kann (alter gemeinsamer Code gilt nicht mehr).
 
 ## Rückweg (Rollback)
-**Rückgabepunkt Live:** Netlify-Deploy `6af9b256cad436e00f8141c8` (Stand `main` cd94f2b, geprüft am 19.11.2026 – noch das aktuelle Live-Deploy). Release-Kandidat: Branch `release/nebu-bestellsystem`. Seitdem kam auf `main` der Stand a3bea3a (Winterpause-Hinweis) dazu: Rückgabepunkt vor der Umstellung neu bestimmen.
+**Rückgabepunkt Live:** Netlify-Deploy `6b0387622c6990ddec1edfee` (Stand `main` a3bea3a, veröffentlicht am 23.11.2026, geprüft am 23.12.2026: noch das aktuelle Live-Deploy). Release-Kandidat ist der Arbeitszweig `claude/nebu-r2-2-vorschau`. `main` ist darin seit 23.12.2026 enthalten, die Umstellung läuft deshalb ohne Konflikt. Der ältere Zweig `release/nebu-bestellsystem` ist überholt. Direkt vor der Umstellung noch einmal prüfen.
 
 1. Sofort: NEBU Control → 👥 → „Auf WhatsApp zurückschalten“ (Shop bestellt wieder per WhatsApp, kein Deploy nötig).
 2. Vollständig: in Netlify das vorherige Live-Deploy wieder veröffentlichen („Publish deploy“) – Rollback-Punkt = aktuelles Live-Deploy vor der Umstellung.
