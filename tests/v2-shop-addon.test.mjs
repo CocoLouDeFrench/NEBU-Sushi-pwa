@@ -96,14 +96,14 @@ const waehle=(t,name,sauce)=>{bowl(t,name).click();const r=[...t.d.querySelector
 test('Scharf: eigenes Chili-Symbol einheitlich auf Karte, im Fenster, bei Sorten, Saucen und im Warenkorb; Bestelltexte bleiben',{skip},async()=>{
  const t=await boot({config:{orderingMode:'whatsapp',disabled:[]}}),chili=e=>e.querySelectorAll('svg.chili').length,name=e=>e.textContent.replace(/\s+/g,' ').trim();
  const menu=t.w.eval('menu'),artikel=[...menu].flatMap(s=>s.items.map(i=>({...i,category:s.category}))),scharf=artikel.filter(i=>i.scharf).map(i=>i.name);
- assert.deepEqual(scharf,['Grill Salmon Bowl (scharf)','Sake Tatar Maki (scharf)','Maguro Tatar Maki (scharf)','Sake Tatar Gunkan (scharf)','Tekka Tatar Gunkan (scharf)','Ebi Roll (scharf)','Hot Spicy Salmon (scharf)','Hot Spicy Tuna (scharf)','Red Dragon','Rainbow','Salmon on Fire','Spicy Mayonnaise']);
- for(const i of artikel.filter(i=>!/^Mix/.test(i.category)))assert.equal(/scharf|sriracha|pikant/i.test(i.name+i.description),Boolean(i.scharf),i.name+': Text und Kennzeichen passen zusammen');
+ assert.deepEqual(scharf,['Kimchi','Grill Salmon Bowl (scharf)','Sake Tatar Maki (scharf)','Maguro Tatar Maki (scharf)','Sake Tatar Gunkan (scharf)','Tekka Tatar Gunkan (scharf)','Ebi Roll (scharf)','Hot Spicy Salmon (scharf)','Hot Spicy Tuna (scharf)','Red Dragon','Rainbow','Salmon on Fire','Spicy Mayonnaise']);
+ for(const i of artikel.filter(i=>!/^Mix/.test(i.category)))assert.equal(/scharf|sriracha|pikant|chili/i.test(i.name+i.description),Boolean(i.scharf),i.name+': Text und Kennzeichen passen zusammen');
  const karten=[...t.d.querySelectorAll('.product-card')];assert.deepEqual(karten.filter(c=>chili(c)).map(c=>name(c.querySelector('.product-name'))),scharf.map(n=>n.replace(' (scharf)','')));
  for(const c of karten.filter(c=>chili(c))){assert.equal(chili(c),1);assert.equal(c.querySelector('.product-name svg.chili').getAttribute('aria-label'),'scharf')}
  for(const i of artikel){t.w.openProductModal(i.category,i.name);const m=t.d.querySelector('#productModal');assert.equal(m.querySelectorAll('.modal-scharf').length,i.scharf?1:0,i.name);
   assert.equal(chili(m.querySelector('.modal-description')),{'Tuna Box':1,'Nebu Spezial Box':5,'Nigiri Box':2}[i.name]||0,i.name);assert.doesNotMatch(m.textContent,/\(scharf\)/);
   if(i.saucen)assert.deepEqual([...m.querySelectorAll('#sauceChoice label')].filter(chili).map(name),['Spicy Mayonnaise'])}
- t.w.closeProductModal();t.w.renderMenu('scharf');assert.equal(t.d.querySelectorAll('.product-card .product-name svg.chili').length,12,'Suche findet alle');t.w.renderMenu('');
+ t.w.closeProductModal();t.w.renderMenu('scharf');assert.equal(t.d.querySelectorAll('.product-card .product-name svg.chili').length,13,'Suche findet alle');t.w.renderMenu('');
  bowl(t,'Hot Spicy Salmon').click();bowl(t,'Edamame').click();waehle(t,'Sake Bowl','Spicy Mayonnaise');t.w.openCart();
  assert.deepEqual([...t.d.querySelectorAll('.cart-row-name')].map(e=>[name(e),chili(e)]),[['1× Hot Spicy Salmon',1],['1× Edamame',0],['1× Sake Bowl · Sauce: Spicy Mayonnaise',1]]);
  t.d.querySelector('#customerName').value='Anna';t.d.querySelector('#customerPhone').value='01701234567';t.d.querySelector('#cartContent .whatsapp-button').click();await new Promise(r=>setTimeout(r,20));
