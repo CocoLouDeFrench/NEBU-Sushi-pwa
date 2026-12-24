@@ -93,6 +93,24 @@ test('legal pages: linked from shop and status page, gaps are marked, live build
 
 const bowl=(t,name)=>[...t.d.querySelectorAll('.product-card')].find(c=>c.querySelector('.product-name').textContent.trim()===name).querySelector('.add-button');
 const waehle=(t,name,sauce)=>{bowl(t,name).click();const r=[...t.d.querySelectorAll('#sauceChoice input')].find(i=>i.value===sauce);r.checked=true;r.dispatchEvent(new t.w.Event('change',{bubbles:true}));t.d.querySelector('.modal-add').click()};
+test('Scharf: eigenes Chili-Symbol einheitlich auf Karte, im Fenster, bei Sorten, Saucen und im Warenkorb; Bestelltexte bleiben',{skip},async()=>{
+ const t=await boot({config:{orderingMode:'whatsapp',disabled:[]}}),chili=e=>e.querySelectorAll('svg.chili').length,name=e=>e.textContent.replace(/\s+/g,' ').trim();
+ const menu=t.w.eval('menu'),artikel=[...menu].flatMap(s=>s.items.map(i=>({...i,category:s.category}))),scharf=artikel.filter(i=>i.scharf).map(i=>i.name);
+ assert.deepEqual(scharf,['Grill Salmon Bowl (scharf)','Sake Tatar Maki (scharf)','Maguro Tatar Maki (scharf)','Sake Tatar Gunkan (scharf)','Tekka Tatar Gunkan (scharf)','Ebi Roll (scharf)','Hot Spicy Salmon (scharf)','Hot Spicy Tuna (scharf)','Red Dragon','Rainbow','Salmon on Fire','Spicy Mayonnaise']);
+ for(const i of artikel.filter(i=>!/^Mix/.test(i.category)))assert.equal(/scharf|sriracha|pikant/i.test(i.name+i.description),Boolean(i.scharf),i.name+': Text und Kennzeichen passen zusammen');
+ const karten=[...t.d.querySelectorAll('.product-card')];assert.deepEqual(karten.filter(c=>chili(c)).map(c=>name(c.querySelector('.product-name'))),scharf.map(n=>n.replace(' (scharf)','')));
+ for(const c of karten.filter(c=>chili(c))){assert.equal(chili(c),1);assert.equal(c.querySelector('.product-name svg.chili').getAttribute('aria-label'),'scharf')}
+ for(const i of artikel){t.w.openProductModal(i.category,i.name);const m=t.d.querySelector('#productModal');assert.equal(m.querySelectorAll('.modal-scharf').length,i.scharf?1:0,i.name);
+  assert.equal(chili(m.querySelector('.modal-description')),{'Tuna Box':1,'Nebu Spezial Box':5,'Nigiri Box':2}[i.name]||0,i.name);assert.doesNotMatch(m.textContent,/\(scharf\)/);
+  if(i.saucen)assert.deepEqual([...m.querySelectorAll('#sauceChoice label')].filter(chili).map(name),['Spicy Mayonnaise'])}
+ t.w.closeProductModal();t.w.renderMenu('scharf');assert.equal(t.d.querySelectorAll('.product-card .product-name svg.chili').length,12,'Suche findet alle');t.w.renderMenu('');
+ bowl(t,'Hot Spicy Salmon').click();bowl(t,'Edamame').click();waehle(t,'Sake Bowl','Spicy Mayonnaise');t.w.openCart();
+ assert.deepEqual([...t.d.querySelectorAll('.cart-row-name')].map(e=>[name(e),chili(e)]),[['1× Hot Spicy Salmon',1],['1× Edamame',0],['1× Sake Bowl · Sauce: Spicy Mayonnaise',1]]);
+ t.d.querySelector('#customerName').value='Anna';t.d.querySelector('#customerPhone').value='01701234567';t.d.querySelector('#cartContent .whatsapp-button').click();await new Promise(r=>setTimeout(r,20));
+ const text=decodeURIComponent(t.calls.find(c=>c.url.startsWith('OPEN')).url);assert.match(text,/1× Hot Spicy Salmon \(scharf\) – 12,80/);assert.doesNotMatch(text,/svg/);
+ const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');assert.match(html,/--japanrot:#d83a32/);assert.doesNotMatch(html,/\u{1F336}/u,'kein Emoji');
+});
+
 test('Bowl: Sauce ist Pflicht und nie vorausgewählt; Varianten bleiben getrennt, online und per WhatsApp',{skip},async()=>{
  const config={orderingMode:'online',accepting:true,prepTime:'ca. 35 Minuten',disabled:['p070'],delivery:false},t=await boot({config,createResponse:[201,{order:{id:'N1'},token:'t'}]});
  bowl(t,'Sake Bowl').click();const radios=[...t.d.querySelectorAll('#sauceChoice input')];
@@ -103,8 +121,8 @@ test('Bowl: Sauce ist Pflicht und nie vorausgewählt; Varianten bleiben getrennt
  assert.ok(t.d.querySelector('#productModalOverlay').classList.contains('open'));t.w.closeProductModal();
  waehle(t,'Sake Bowl','Sesamsauce');waehle(t,'Sake Bowl','Sesamsauce');waehle(t,'Sake Bowl','Sojasauce');waehle(t,'Yasai Bowl','Teriyaki Sauce');
  bowl(t,'Sake Bowl').click();assert.equal(t.d.querySelector('#sauceChoice input:checked'),null,'auch beim nächsten Mal keine Vorauswahl');t.w.closeProductModal();
- bowl(t,'Grill Salmon Bowl (scharf)').click();assert.equal(t.d.querySelector('#productModalOverlay').classList.contains('open'),false,'Grill Salmon Bowl geht wie bisher direkt in den Warenkorb');
- t.w.openCart();assert.deepEqual([...t.d.querySelectorAll('.cart-row-name')].map(n=>n.textContent.replace(/\s+/g,' ').trim()),['2× Sake Bowl · Sauce: Sesamsauce','1× Sake Bowl · Sauce: Sojasauce','1× Yasai Bowl · Sauce: Teriyaki Sauce','1× Grill Salmon Bowl (scharf)']);
+ bowl(t,'Grill Salmon Bowl').click();assert.equal(t.d.querySelector('#productModalOverlay').classList.contains('open'),false,'Grill Salmon Bowl geht wie bisher direkt in den Warenkorb');
+ t.w.openCart();assert.deepEqual([...t.d.querySelectorAll('.cart-row-name')].map(n=>n.textContent.replace(/\s+/g,' ').trim()),['2× Sake Bowl · Sauce: Sesamsauce','1× Sake Bowl · Sauce: Sojasauce','1× Yasai Bowl · Sauce: Teriyaki Sauce','1× Grill Salmon Bowl']);
  t.w.changeQuantity('Bowls||Sake Bowl||Sojasauce',1);assert.equal(t.w.eval('cart')['Bowls||Sake Bowl||Sesamsauce'].quantity,2);
  t.d.getElementById('customerName').value='Anna';t.d.getElementById('customerPhone').value='0211 1234567';
  t.d.querySelector('#nebuSubmit').click();await new Promise(r=>setTimeout(r,50));

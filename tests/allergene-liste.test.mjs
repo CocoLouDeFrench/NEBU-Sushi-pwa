@@ -72,7 +72,8 @@ test('Farbstoffe mit Kinderhinweis: Spalte, Mixbox, falsche Angaben und Notizen'
 });
 test('Spicy Mayonnaise: Rezeptur in der Karte und Angaben bei allen fünf Gerichten',{skip},()=>{
  assert.equal(karte.get('Extras||Spicy Mayonnaise'),'Japanische Mayonnaise mit scharfer Sriracha-Chilisauce.');assert.equal(karte.get('Extras||Japanische Mayonnaise'),'Milde japanische Mayonnaise.');
- const mit=[...karte].filter(([k,t])=>k!=='Extras||Spicy Mayonnaise'&&/Sriracha/.test(t)).map(([k])=>lookupKey(k)).sort();assert.deepEqual(mit,['p049','p050','p052','p053','p054']);
+ const mit=[...karte].filter(([k,t])=>k!=='Extras||Spicy Mayonnaise'&&/Spicy Mayonnaise/.test(t)).map(([k])=>lookupKey(k)).sort();assert.deepEqual(mit,['p049','p050','p052','p053','p054']);
+ assert.match(karte.get('Inside Out||Ebi Roll (scharf)'),/, mit scharfer Sriracha-Chilisauce\.$/);assert.doesNotMatch(karte.get('Inside Out||Ebi Roll (scharf)'),/Mayonnaise/,'Ebi Roll ohne Mayonnaise');
  for(const [k,t] of karte)assert.equal(/Spicy Mayonnaise(?! \(mit Sriracha\))|spezial Mayonnaise/.test(t),false,k);
  werkzeug('export',LISTE);const lies=(weg)=>{fuellen(BEISPIEL+weg);return werkzeug('import',path.join(TMP,'voll.xlsx'),ZIEL)};
  for(const id of mit){const r=lies(`w.cell(zeile['${id}'],kopf['L']).value=None\n`);assert.equal(r.status,1,id);assert.ok(r.stderr.includes(lookup.get(id).name+': enthält Spicy Mayonnaise, dort steht zusätzlich L'),r.stderr)}

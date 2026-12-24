@@ -39,6 +39,7 @@
   --gold-soft:#cdb07d;
   --border:#292929;
   --danger:#f0182d;
+  --japanrot:#d83a32;
   --whatsapp:#25d366;
 }
 
@@ -388,6 +389,37 @@ button{
   -webkit-line-clamp:2;
   -webkit-box-orient:vertical;
   overflow:hidden;
+}
+
+.chili{
+  width:1em;
+  height:1.024em;
+  margin:-.4em 0 0 .32em; /* Zeilenhöhe bleibt wie ohne Symbol */
+  vertical-align:-.12em;
+  fill:var(--japanrot);
+}
+
+.modal-description .chili{
+  width:.92em;
+  height:.942em;
+  margin-left:.24em;
+}
+
+.chili-halt{
+  white-space:nowrap;
+}
+
+.modal-scharf{
+  margin:-2px 0 10px;
+  color:#d2d2d2;
+  font-size:16px;
+}
+
+.modal-scharf .chili{
+  width:22px;
+  height:22.5px;
+  margin:0 .4em 0 0;
+  vertical-align:-.28em;
 }
 
 .product-price{
@@ -1262,6 +1294,7 @@ const menu = [
 
       {
         name:"Grill Salmon Bowl (scharf)",
+        scharf:true,
         price:17.80,
         description:"Mit gebratenen Lachswürfeln in Teriyakisauce und scharf mariniertem Avocado-Salat.",
         image:"images/grill-salmon-bowl.png",
@@ -1326,6 +1359,7 @@ const menu = [
 
       {
         name:"Sake Tatar Maki (scharf)",
+        scharf:true,
         price:4.80,
         description:"Mit pikant mariniertem Lachs.",
         image:"images/sake-tatar-maki.png",
@@ -1342,6 +1376,7 @@ const menu = [
 
       {
         name:"Maguro Tatar Maki (scharf)",
+        scharf:true,
         price:6.00,
         description:"Mit pikant mariniertem Thunfisch.",
         image:"images/maguro-tatar-maki.png",
@@ -1510,6 +1545,7 @@ const menu = [
 
       {
         name:"Sake Tatar Gunkan (scharf)",
+        scharf:true,
         price:6.50,
         description:"Seetang-Reisröllchen mit mariniertem Lachs-Tatar.",
         image:"images/sake-tatar-gunkan.png",
@@ -1518,6 +1554,7 @@ const menu = [
 
       {
         name:"Tekka Tatar Gunkan (scharf)",
+        scharf:true,
         price:8.00,
         description:"Seetang-Reisröllchen mit mariniertem Thunfisch-Tatar.",
         image:"images/tekka-tatar-gunkan.png",
@@ -1574,8 +1611,9 @@ const menu = [
 
       {
         name:"Ebi Roll (scharf)",
+        scharf:true,
         price:11.00,
-        description:"Mit marinierten Garnelen, Avocado, Gurke und Sesam.",
+        description:"Mit marinierten Garnelen, Avocado, Gurke und Sesam, mit scharfer Sriracha-Chilisauce.",
         image:"images/Ebi Roll.jpg",
         available:true
       },
@@ -1614,6 +1652,7 @@ const menu = [
 
       {
         name:"Hot Spicy Salmon (scharf)",
+        scharf:true,
         price:12.80,
         description:"Mit mariniertem Lachs, Avocado, Gurke, Lachsmantel, Spicy Mayonnaise (mit Sriracha) und Sesam.",
         image:"images/Hot Spicy Salmon.jpg",
@@ -1622,6 +1661,7 @@ const menu = [
 
       {
         name:"Hot Spicy Tuna (scharf)",
+        scharf:true,
         price:14.00,
         description:"Mit mariniertem Thunfisch, Avocado, Gurke, Thunfischmantel, Spicy Mayonnaise (mit Sriracha) und Sesam.",
         image:"images/Hot Spicy Tuna.jpg",
@@ -1638,6 +1678,7 @@ const menu = [
 
       {
         name:"Red Dragon",
+        scharf:true,
         price:13.80,
         description:"Mit frittierten Riesengarnelen, Gurke, Avocado, Ebimantel, Masago und Spicy Mayonnaise (mit Sriracha).",
         image:"images/Red Dragon.jpg",
@@ -1646,6 +1687,7 @@ const menu = [
 
       {
         name:"Rainbow",
+        scharf:true,
         price:14.80,
         description:"Mit frittierten Riesengarnelen, Avocado, Lachs, Thunfisch, Spicy Mayonnaise (mit Sriracha), Teriyakisauce und Sesam.",
         image:"images/Rainbow.jpg",
@@ -1654,6 +1696,7 @@ const menu = [
 
       {
         name:"Salmon on Fire",
+        scharf:true,
         price:14.50,
         description:"Mit frittierten Riesengarnelen, Avocado, Gurke, flambiertem Lachsmantel, Spicy Mayonnaise (mit Sriracha) und Sesam.",
         image:"images/Salmon on Fire.jpg",
@@ -1781,6 +1824,7 @@ const menu = [
 
       {
         name:"Spicy Mayonnaise",
+        scharf:true,
         price:0.70,
         description:"Japanische Mayonnaise mit scharfer Sriracha-Chilisauce.",
         image:"images/Spicy Mayonnaise.jpg",
@@ -1872,6 +1916,28 @@ const menu = [
   }
 
 ];
+
+/*
+Scharf: eigenes Chili-Symbol als Pinselstrich, einheitlich bei allen Artikeln mit „scharf:true“.
+Der Zusatz „(scharf)“ bleibt im Namen (Bestellung, WhatsApp, Küchenbon), angezeigt wird das Symbol.
+*/
+
+const CHILI = '<svg class="chili" viewBox="0 0 41 42" role="img" aria-label="scharf"><path d="M24.8 12.9C26.4 9.9 28.8 8.5 31.1 8C31.5 5.3 33.6 3 37.2 1.9C38.7 1.5 39.4 3 38.2 3.9C36 5.4 34.9 6.8 34.6 8.4C36 8.9 37.1 9.8 37.8 11.1C33.5 10 29 10.6 24.8 12.9zM26.3 15.6C29.4 13.8 33 13.2 36.2 13.9C39 19.6 37.6 26.6 32.2 31.8C26.2 37.6 16.6 40.6 6.8 39.2C16.4 38.4 25.2 35.6 30.9 29.8C24.9 34.4 17.8 36.5 10.6 36C7 35.8 3.9 34.6 1.4 32.4C10.8 34.8 19 32.3 23.6 27C26.6 23.5 27.2 19.6 26.3 15.6z"/></svg>';
+const SCHARF = new Set(menu.flatMap(s=> s.items.filter(p=> p.scharf).map(p=> p.name)));
+const SCHARFE_SORTE = new RegExp("(Tuna Tatar Maki|" + [...SCHARF].map(n=> n.replace(" (scharf)","")).join("|") + ")(?: \\(scharf\\))?","g");
+const mitChili = text=> text.replace(/\S+$/,wort=> `<span class="chili-halt">${wort}${CHILI}</span>`);
+
+// Bei „Sake Bowl · Sauce: Spicy Mayonnaise“ zählt die Sauce.
+function nameHtml(name){
+  return SCHARF.has(name.split(" · Sauce: ").pop()) ? mitChili(name.replace(" (scharf)","")) : name;
+}
+
+// Mixboxen: Symbol direkt bei der scharfen Sorte.
+function beschreibungHtml(product){
+  return ["Mixbox Mini","Mix Box"].includes(product.category)
+    ? product.description.replace(SCHARFE_SORTE,(_,sorte)=> mitChili(sorte))
+    : product.description;
+}
 
 let cart = {};
 
@@ -2107,7 +2173,8 @@ function renderMenu(searchTerm=""){
         const searchableText =
           product.name +
           " " +
-          product.description;
+          product.description +
+          (product.scharf ? " scharf" : "");
 
         return !normalizedSearch ||
           searchableText
@@ -2230,7 +2297,7 @@ function renderMenu(searchTerm=""){
         </div>
 
         <h3 class="product-name">
-          ${product.name}
+          ${nameHtml(product.name)}
         </h3>
 
         ${
@@ -2503,8 +2570,10 @@ function openProductModal(category,name){
     >
 
     <h2>
-      ${product.name}
+      ${product.name.replace(" (scharf)","")}
     </h2>
+
+    ${product.scharf ? `<p class="modal-scharf">${CHILI.replace('role="img" aria-label="scharf"','aria-hidden="true"')}Scharf</p>` : ""}
 
     ${
       product.available
@@ -2521,7 +2590,7 @@ function openProductModal(category,name){
     }
 
     <p class="modal-description">
-      ${product.description}
+      ${beschreibungHtml(activeModalProduct)}
     </p>
 
     ${product.available && product.saucen ? sauceChoiceHtml(product) : ""}
@@ -2590,7 +2659,7 @@ function sauceChoiceHtml(product){
                 value="${sauce}"
                 ${available ? "" : "disabled"}
               >
-              ${sauce}${available ? "" : " (ausverkauft)"}
+              ${nameHtml(sauce)}${available ? "" : " (ausverkauft)"}
             </label>
           `;
 
@@ -2896,7 +2965,7 @@ function renderCart(){
             <div class="cart-row-name">
 
               ${item.quantity}×
-              ${item.name}
+              ${nameHtml(item.name)}
 
               ${isOrderable(key) ? "" : `<div class="cart-row-blocked">Zurzeit nicht bestellbar, bitte entfernen</div>`}
 
