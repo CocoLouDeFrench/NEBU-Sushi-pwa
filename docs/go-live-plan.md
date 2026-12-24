@@ -26,7 +26,7 @@ Stand: 2026-12-24. **Start ausschließlich mit Selbstabholung** (Inhaber, 24.12.
 ## Beilagen, Farbstoffhinweis und Texte (24.12.2026, noch auf keiner Netlify-Seite)
 - Wasabi, Ingwer und Sojasauce liegen separat bei. Bei Sashimi, Special Rolls und allen Mixboxen zeigt das Produktfenster ihre Angaben getrennt vom Gericht (`BEILAGEN` in `scripts/allergene.mjs`, ein Test vergleicht mit den Kategoriehinweisen in `index.html`).
 - E102, E104, E110, E122, E124 und E129 brauchen auch bei loser Ware den Hinweis „Kann Aktivität und Aufmerksamkeit bei Kindern beeinträchtigen“. Die Liste hat dafür eine letzte Spalte. Nennt eine Notiz einen dieser Stoffe und die Spalte ist leer, bricht das Einlesen ab. Ältere Listen ohne Spalte lassen sich weiter einlesen.
-- Texte: „Tataki“ heißt in den beiden Mixboxen jetzt „Tatar (scharf)“ wie bei den einzelnen Sorten. „Hausgemacht“ ist bei Sesamsauce und Teriyaki entfernt.
+- Texte: „Tataki“ heißt in den beiden Mixboxen jetzt „Tatar (scharf)“ wie bei den einzelnen Sorten. „Hausgemacht“ ist bei Sesamsauce und Teriyaki entfernt. Sesam steht jetzt in der Beschreibung von Hot Spicy Salmon, Hot Spicy Tuna, Rainbow, Salmon on Fire und Veggie Dream.
 
 ## Offene Freigaben für den Start mit Abholung
 | Punkt | Wer | Sperrt den Start |
