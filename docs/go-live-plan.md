@@ -28,6 +28,15 @@ Stand: 2026-12-24. **Start ausschließlich mit Selbstabholung** (Inhaber, 24.12.
 - E102, E104, E110, E122, E124 und E129 brauchen auch bei loser Ware den Hinweis „Kann Aktivität und Aufmerksamkeit bei Kindern beeinträchtigen“. Die Liste hat dafür eine letzte Spalte. Nennt eine Notiz einen dieser Stoffe und die Spalte ist leer, bricht das Einlesen ab. Ältere Listen ohne Spalte lassen sich weiter einlesen.
 - Texte: „Tataki“ heißt in den beiden Mixboxen jetzt „Tatar (scharf)“ wie bei den einzelnen Sorten. „Hausgemacht“ ist bei Sesamsauce und Teriyaki entfernt. Sesam steht jetzt in der Beschreibung von Hot Spicy Salmon, Hot Spicy Tuna, Rainbow, Salmon on Fire und Veggie Dream.
 
+## Kleine Abholkarte (24.12.2026, nur private Vorschau)
+- Variable `NEBU_TEILKARTE`: Kennungen der einzigen bestellbaren Artikel, mit Komma getrennt. Leer = ganze Karte. Auf beiden Netlify-Projekten ist sie nicht gesetzt.
+- Auswahlregel (`scripts/teilkarte.mjs`): Der Artikel ist geprüft, bei Kategorien mit Wasabi, Ingwer und Sojasauce auch diese drei, bei Bowls mindestens eine Sauce. Mixboxen haben nur Angaben, wenn alle Sorten geprüft sind. Nennt die Variable etwas Ungeprüftes, bricht der Build ab.
+- Gesperrt wird an vier Stellen: Die Shopseite enthält nur diese Artikel. Der Warenkorb markiert alles andere und lässt sich weder online noch per WhatsApp absenden. Der Server lehnt es bei Prüfung und Bestellung ab (`NICHT_AUF_KARTE`). NEBU Control zeigt es als „zurzeit nicht auf der Karte“, die eigene Ausverkauft-Liste bleibt getrennt.
+- Ausverkauftes aus NEBU Control gilt jetzt auch, wenn der Shop auf WhatsApp steht oder zurückgeschaltet wird.
+- Der Live-Build verlangt weiterhin alle 75 Artikel. Ein Start mit der kleinen Karte braucht dafür eine eigene Entscheidung des Inhabers.
+- Grenze: Wer die Shopseite vor der Umstellung geöffnet hat, kann daraus noch eine WhatsApp-Nachricht schicken. Das Team vergleicht WhatsApp-Bestellungen am Starttag deshalb mit der Karte.
+- Solange die kleine Karte gilt, listet der Admin-Bereich im Shop nur deren Artikel. Beim Speichern dort gehen Ausverkauft-Häkchen anderer Artikel verloren. Vor dem Wechsel zur ganzen Karte die Liste einmal prüfen.
+
 ## Offene Freigaben für den Start mit Abholung
 | Punkt | Wer | Sperrt den Start |
 |---|---|---|

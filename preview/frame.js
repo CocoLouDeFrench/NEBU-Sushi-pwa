@@ -4,6 +4,7 @@
 const state=(()=>{try{return JSON.parse(window.name)||{}}catch{return {}}})();
 state.off=state.off||0;state.ls=state.ls||{};state.ss=state.ss||{};
 const save=()=>{window.name=JSON.stringify(state)};save();
+window.nebuGanzeKarte=!!state.ganz;
 
 // Testuhr
 const RealDate=Date,now=()=>RealDate.now()+state.off;
@@ -54,10 +55,12 @@ window.open=url=>{
 window.print=()=>nebuAsk.alert('Im Testbereich wird nichts gedruckt.');
 document.addEventListener('click',e=>{const a=e.target.closest?.('a[href]');if(a&&/^(tel|mailto|https?):/.test(a.getAttribute('href'))){e.preventDefault();nebuAsk.alert('Dieser Link ist im Testbereich aus: '+a.getAttribute('href').replace(/^(tel|mailto):/,''))}},true);
 
-// Testhilfe: Warenkorb und Kundendaten einsetzen
-function fill({name,phone,address}){
- if(typeof window.renderCart!=='function'){state.fill={name,phone,address};save();location.href='shop.html';return} // vom Bestellstatus zurück in den Shop
+// Testhilfe: Warenkorb und Kundendaten einsetzen. „alt“ legt zusätzlich Artikel hinein, die nicht (mehr) auf der Karte stehen.
+function fill({name,phone,address,alt}){
+ if(typeof window.renderCart!=='function'){state.fill={name,phone,address,alt};save();location.href='shop.html';return} // vom Bestellstatus zurück in den Shop
  if(!document.getElementById('customerName')){const add=document.querySelectorAll('.add-button');for(let i=0;i<9;i++)add[i%3]?.click();window.renderCart()}
+ for(const a of alt||[])if(!cart[a.key])cart[a.key]={name:a.name,price:a.price,quantity:1};
+ if(alt)updateCartIndicators();
  if(typeof window.openCart==='function')window.openCart();
  const mode=[...document.querySelectorAll('.pickup-mode-button')].find(b=>b.textContent===(address?'Lieferung':'Abholung'));mode?.click();
  queueMicrotask(()=>{for(const [id,v] of [['customerName',name],['customerPhone',phone],['nebuAddress',address],['nebuBell',address&&name]]){const e=document.getElementById(id);if(e&&v){e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}}

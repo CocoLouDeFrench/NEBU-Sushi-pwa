@@ -8,6 +8,7 @@ import {shopState,acceptingNow} from '../lib/shop-state.mjs';
 import {PAYMENTS,clock,deliverySituation,checkNewDelivery} from '../lib/delivery.mjs';
 import {validatePhone,phoneKey,addressKey,newOrderId,kurzNr,naechsteTagesnummer,newCustomerToken,tokenHash,rowToOrder,customerView,sendPush,staffSubscriptions,envLabel,CUSTOMER_TOKEN_HOURS} from '../lib/orders.mjs';
 import {mitZugang} from '../lib/zugang.mjs';
+import {nichtAufKarte} from '../lib/teilkarte.mjs';
 
 const ORDER_ID=/^[TN][A-Z0-9]{6,20}$/;
 const PFAND=Object.fromEntries(catalog.filter(p=>p.pfandCents).map(p=>[p.id,p.pfandCents/100])); // €/Stück, zeigt der Warenkorb an
@@ -20,8 +21,10 @@ export default mitZugang(async req=>{
   switch(body.action){
    case 'config':case 'inventory':{
     const [mode,state,disabled,schalter]=await Promise.all([getSetting('orderingMode'),shopState(),disabledIds(),getSetting('lieferschalter')]);
-    const open=acceptingNow(state,config.realHours,new Date(clock.now()));
-    return json({orderingMode:mode,accepting:mode==='online'&&open.ok,reason:open.ok?null:open.reason,statusMode:state.statusMode,prepTime:state.prepTime,disabled,pickup:schalter.abholung===true,delivery:schalter.lieferung===true,pfand:PFAND},200,{'cache-control':'no-store'});
+    const open=acceptingNow(state,config.realHours,new Date(clock.now())),fehlt=nichtAufKarte(config.teilkarte);
+    // NEBU Control speichert „disabled“ als Ausverkauft-Liste zurück. Dort steht die kleine Karte deshalb getrennt.
+    const artikel=body.action==='inventory'?{disabled,nichtAufKarte:fehlt}:{disabled:[...new Set([...disabled,...fehlt])]};
+    return json({orderingMode:mode,accepting:mode==='online'&&open.ok,reason:open.ok?null:open.reason,statusMode:state.statusMode,prepTime:state.prepTime,...artikel,pickup:schalter.abholung===true,delivery:schalter.lieferung===true,pfand:PFAND},200,{'cache-control':'no-store'});
    }
    case 'quote':return await quote(req,body);
    case 'create':return await create(req,body);
@@ -57,7 +60,11 @@ async function alreadyReceived(body){
 const MAX_ZEILEN=catalog.reduce((n,p)=>n+(p.saucen?.length||1),0); // jede Sauce ist eine eigene Zeile
 function checkCart(requested,disabled){
  if(!Array.isArray(requested)||!requested.length||requested.length>MAX_ZEILEN)return {error:'Bitte mindestens einen gültigen Artikel auswählen.',status:422};
- const name=id=>'„'+(lookup.get(id)?.name||'Ein Artikel')+'“',weg=requested.find(l=>disabled.includes(l?.id)),ohneSauce=requested.find(l=>lookup.get(l?.id)?.saucen&&disabled.includes(l.sauce));
+ const name=id=>'„'+(lookup.get(id)?.name||'Ein Artikel')+'“',fehlt=nichtAufKarte(config.teilkarte);
+ const fremd=requested.find(l=>fehlt.includes(l?.id)),fremdeSauce=requested.find(l=>lookup.get(l?.id)?.saucen&&fehlt.includes(l.sauce));
+ if(fremd)return {error:name(fremd.id)+' ist zurzeit nicht bestellbar. Bitte aus dem Warenkorb entfernen.',code:'NICHT_AUF_KARTE',status:409};
+ if(fremdeSauce)return {error:'Die Sauce '+name(fremdeSauce.sauce)+' ist zurzeit nicht bestellbar. Bitte '+name(fremdeSauce.id)+' entfernen und mit einer anderen Sauce neu auswählen.',code:'NICHT_AUF_KARTE',status:409};
+ const weg=requested.find(l=>disabled.includes(l?.id)),ohneSauce=requested.find(l=>lookup.get(l?.id)?.saucen&&disabled.includes(l.sauce));
  if(weg)return {error:name(weg.id)+' ist inzwischen ausverkauft. Bitte aus dem Warenkorb entfernen.',status:409};
  if(ohneSauce)return {error:'Die Sauce '+name(ohneSauce.sauce)+' ist inzwischen ausverkauft. Bitte '+name(ohneSauce.id)+' entfernen und mit einer anderen Sauce neu auswählen.',status:409};
  const seen=new Set();let subtotalCents=0,pfandCents=0;const items=[];

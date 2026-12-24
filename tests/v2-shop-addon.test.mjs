@@ -6,6 +6,7 @@ import os from 'node:os';
 import vm from 'node:vm';
 import {ladeBetreiber} from '../scripts/rechtstexte.mjs';
 import {ladeAllergene,allergeneScript,allergeneSeite,BEILAGEN} from '../scripts/allergene.mjs';
+import {kuerzeShop} from '../scripts/teilkarte.mjs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 let JSDOM;try{({JSDOM}=await import('jsdom'))}catch{}
@@ -13,9 +14,9 @@ const skip=!JSDOM&&'jsdom fehlt';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
 const build=(env,extra={})=>execFileSync(process.execPath,[path.join(ROOT,'scripts/build.mjs')],{env:{...process.env,NEBU_ENV:env,NEBU_ENTWURF:'1',...extra},encoding:'utf8'});
 
-async function boot({config,createResponse,configFails=false,quote={eligible:true,fee:2,minimum:0,km:1,arrival:'2026-12-23T17:42:00Z'},dropFirst=false}){
+async function boot({config,createResponse,configFails=false,quote={eligible:true,fee:2,minimum:0,km:1,arrival:'2026-12-23T17:42:00Z'},dropFirst=false,karte=null}){
  build('test');
- const html=fs.readFileSync(path.join(ROOT,'dist/shop.html'),'utf8').replace('<script src="/nebu-online.js" defer></script>','');
+ const html=kuerzeShop(fs.readFileSync(path.join(ROOT,'dist/shop.html'),'utf8'),karte).replace('<script src="/nebu-online.js" defer></script>','');
  const addon=fs.readFileSync(path.join(ROOT,'dist/nebu-online.js'),'utf8');
  const map=fs.readFileSync(path.join(ROOT,'dist/shop-product-map.json'),'utf8');
  const calls=[];
@@ -118,6 +119,34 @@ test('Ausverkauft in NEBU Control: Karte und Saucen zeigen es sofort, auch nach 
  t.w.applyMenuState({statusMode:'open',soldOut:[]});assert.deepEqual([da(miso),da(sesam)],[false,false]);
  bowl(t,'Yasai Bowl').click();const r=t.d.querySelector('#sauceChoice input[value="Sesamsauce"]');assert.equal(r.disabled,true);assert.match(r.parentElement.textContent,/ausverkauft/);t.w.closeProductModal();
  config.disabled=['p065'];t.w.openCart();await new Promise(r=>setTimeout(r,60));assert.deepEqual([da(miso),da(sesam)],[true,false]);
+});
+
+test('Kleine Karte: nur diese Artikel sind da; alte Warenkörbe gehen weder online noch per WhatsApp hinaus',{skip},async()=>{
+ const karte=['p017','p008','p067'],alt=(t,key,name)=>t.w.eval(`cart[${JSON.stringify(key)}]={name:${JSON.stringify(name)},price:5,quantity:1};renderCart()`);
+ for(const orderingMode of ['online','whatsapp']){
+  const t=await boot({config:{orderingMode,accepting:true,delivery:false,disabled:[]},createResponse:[201,{order:{id:'N1'},token:'t'}],karte}),meldungen=[];t.w.alert=m=>meldungen.push(m);
+  assert.deepEqual([...t.d.querySelectorAll('.product-name')].map(n=>n.textContent.trim()),['Sake Bowl','Maguro Maki','Spicy Mayonnaise'],orderingMode);assert.equal(t.d.querySelectorAll('#categoryNav button').length,3);
+  t.w.applyMenuState({statusMode:'open',soldOut:[]});assert.equal(t.d.querySelectorAll('.product-name').length,3,'Nachladen bringt nichts zurück');
+  bowl(t,'Sake Bowl').click();assert.deepEqual([...t.d.querySelectorAll('#sauceChoice input')].map(i=>i.value),['Spicy Mayonnaise']);t.w.closeProductModal();
+  waehle(t,'Sake Bowl','Spicy Mayonnaise');alt(t,'Bowls||Sake Bowl||Sesamsauce','Sake Bowl · Sauce: Sesamsauce');alt(t,'Vorspeisen||Edamame','Edamame');t.w.openCart();
+  assert.equal(t.d.querySelectorAll('.cart-row-blocked').length,2);
+  t.d.getElementById('customerName').value='Anna';t.d.getElementById('customerPhone').value='0211 1234567';
+  const senden=async()=>{if(orderingMode==='online'){t.d.querySelector('#nebuSubmit').click();await new Promise(r=>setTimeout(r,50));return t.d.querySelector('#nebuMsg')?.textContent}
+   t.d.getElementById('pickupMode').value='later';t.d.getElementById('pickupTimeLater').value='2027-01-05T18:00';t.w.sendWhatsAppOrder();return meldungen.at(-1)};
+  const raus=()=>t.calls.filter(c=>c.body?.action==='create'||c.url.startsWith('OPEN'));
+  assert.equal(await senden(),'Zurzeit nicht bestellbar: Sake Bowl · Sauce: Sesamsauce, Edamame. Bitte aus dem Warenkorb entfernen.');assert.equal(raus().length,0,orderingMode);assert.equal(t.d.getElementById('customerName').value,'Anna');
+  t.w.changeQuantity('Bowls||Sake Bowl||Sesamsauce',-1);t.w.changeQuantity('Vorspeisen||Edamame',-1);t.d.getElementById('customerName').value='Anna';t.d.getElementById('customerPhone').value='0211 1234567';
+  await senden();assert.equal(raus().length,1,orderingMode+': danach geht die Bestellung hinaus');
+ }
+});
+test('Seite schon offen: neue Sperre gilt nach dem Öffnen des Warenkorbs, auch im WhatsApp-Weg und nach dem Notfall-Umschalten',{skip},async()=>{
+ for(const start of ['whatsapp','online']){
+  const config={orderingMode:start,accepting:true,delivery:false,disabled:[]},t=await boot({config}),meldungen=[];t.w.alert=m=>meldungen.push(m);
+  t.w.eval('addProduct("Maki||Maguro Maki","Maguro Maki",6.5)');t.w.renderCart();t.d.getElementById('customerName').value='Anna';t.d.getElementById('customerPhone').value='0211 1234567';
+  config.disabled=['p017'];config.orderingMode='whatsapp';t.w.openCart();await new Promise(r=>setTimeout(r,80));
+  assert.ok(t.d.querySelector('.cart-row-blocked'),start);assert.ok(!t.d.querySelector('#nebuSubmit'));
+  t.w.sendWhatsAppOrder();assert.match(meldungen.at(-1),/^Zurzeit nicht bestellbar: Maguro Maki\./,start);assert.ok(!t.calls.some(c=>c.url.startsWith('OPEN')));
+ }
 });
 
 test('Start nur mit Selbstabholung: Shop, Datenschutz und Live-Build nennen keine Lieferung',{skip},async()=>{

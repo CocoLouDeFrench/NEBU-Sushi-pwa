@@ -189,6 +189,22 @@ test('Bowl mit Sauce: genau eine Pflichtauswahl, Varianten getrennt, ausverkauft
  await request(staffApi,{token:t,body:{action:'inventory-update',disabled:['p009']}});assert.match((await mit([{id:'p009',qty:1,sauce:'p067'}])).error,/^„Yasai Bowl“ ist inzwischen ausverkauft/);
 });
 
+test('Kleine Karte: Server nimmt nur diese Artikel an, NEBU Control behält die Ausverkauft-Liste getrennt',async()=>{
+ const t=await staff(),mit=(cart,action='create')=>request(shop,{body:{...order({cart}),action,...(action==='quote'&&{address:'Nordstraße 44, 40477'})},ip:freshIp()});
+ env.NEBU_TEILKARTE='p017,p008,p067';
+ try{
+  assert.equal((await mit([{id:'p017',qty:2}])).status,201);assert.equal((await mit([{id:'p008',qty:1,sauce:'p067'},{id:'p067',qty:1}])).status,201);
+  for(const cart of [[{id:'p017',qty:1},{id:'p056',qty:1}],[{id:'p003',qty:1}]])for(const action of ['create','quote']){const r=await mit(cart,action);assert.deepEqual([r.status,r.code],[409,'NICHT_AUF_KARTE'],action);assert.match(r.error,/ist zurzeit nicht bestellbar\. Bitte aus dem Warenkorb entfernen\.$/)}
+  const sauce=await mit([{id:'p008',qty:1,sauce:'p065'}]);assert.equal(sauce.status,409);assert.match(sauce.error,/^Die Sauce „Sesamsauce“ ist zurzeit nicht bestellbar/);
+  assert.equal((await db.query('SELECT count(*)::int n FROM nebu_orders')).rows[0].n,2,'Abgelehntes wird nicht gespeichert');
+  const cfg=await request(shop,{body:{action:'config'}});assert.equal(cfg.disabled.length,73);assert.ok(!cfg.disabled.includes('p017'));
+  await request(staffApi,{token:t,body:{action:'inventory-update',disabled:['p017']}});const inv=await request(shop,{body:{action:'inventory'}});
+  assert.deepEqual([inv.disabled,inv.nichtAufKarte.length],[['p017'],73]);assert.match((await mit([{id:'p017',qty:1}])).error,/ausverkauft/);
+  env.NEBU_TEILKARTE='kaputt';assert.equal((await mit([{id:'p067',qty:1}])).status,409,'unlesbare Vorgabe sperrt');
+ }finally{delete env.NEBU_TEILKARTE}
+ assert.deepEqual((await request(shop,{body:{action:'config'}})).disabled,['p017']);
+});
+
 test('sold-out items: staff sets, public reads, order with sold-out item refused',async()=>{
  const t=await staff();
  assert.equal((await request(staffApi,{token:t,body:{action:'inventory-update',disabled:[ITEM]}})).status,200);

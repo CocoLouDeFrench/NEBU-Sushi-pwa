@@ -633,6 +633,13 @@ button{
   gap:12px;
 }
 
+.cart-row-blocked{
+  margin-top:4px;
+  color:#ffb3b3;
+  font-size:14px;
+  font-weight:600;
+}
+
 .cart-row-name{
   font-weight:700;
 }
@@ -2811,6 +2818,44 @@ function closeCartFromOverlay(event){
 
 }
 
+/*
+Vor jedem Absenden: Steht etwas im Warenkorb, das es auf der Karte gerade nicht gibt?
+Gilt für Online-Bestellung und WhatsApp, auch wenn die Seite schon länger offen ist.
+*/
+
+function isOrderable(key){
+
+  const [category,name,sauce] =
+    key.split("||");
+
+  const product =
+    findProduct(category,name);
+
+  if(!product || !product.available){
+    return false;
+  }
+
+  return !product.saucen ||
+    (
+      product.saucen.includes(sauce) &&
+      isSauceAvailable(sauce)
+    );
+
+}
+
+function cartProblem(){
+
+  const names =
+    Object.entries(cart)
+      .filter(([key])=> !isOrderable(key))
+      .map(([,item])=> item.name);
+
+  return names.length
+    ? "Zurzeit nicht bestellbar: " + names.join(", ") + ". Bitte aus dem Warenkorb entfernen."
+    : "";
+
+}
+
 function renderCart(){
 
   const cartContent =
@@ -2852,6 +2897,8 @@ function renderCart(){
 
               ${item.quantity}×
               ${item.name}
+
+              ${isOrderable(key) ? "" : `<div class="cart-row-blocked">Zurzeit nicht bestellbar, bitte entfernen</div>`}
 
             </div>
 
@@ -3307,6 +3354,17 @@ function sendWhatsAppOrder(){
       "Öffnungszeiten: täglich 16:00–21:00 Uhr " +
       "(letzte Bestellung 20:50 Uhr)."
     );
+
+    return;
+
+  }
+
+  const problem =
+    cartProblem();
+
+  if(problem){
+
+    alert(problem);
 
     return;
 

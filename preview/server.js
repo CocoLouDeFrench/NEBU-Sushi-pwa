@@ -23,6 +23,7 @@ const FUNCTIONS={'shop-api':shopApi,'nebu-orders':nebuOrders,'staff-login':staff
  'push-config':async()=>Response.json({publicKey:null,configured:false})};
 const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
 const env={NEBU_ENV:'test',NEBU_REAL_HOURS:'1',NEBU_SESSION_SECRET:random(),NEBU_OWNER_SETUP_CODE:random()};
+const KLEIN=NEBU_KLEINE_KARTE; // vom Build eingesetzt
 globalThis.Netlify={env:{get:k=>env[k]}};
 export const LOGINS={owner:{name:'Chef',pin:'482915'},staff:{name:'Mia',pin:'736251'},shopAdmin:'vorschau'};
 
@@ -68,14 +69,15 @@ async function placeLegacy(){
 export const addLegacy=()=>serial(placeLegacy);
 
 // Leert alles und legt Zugänge und eine Beispielbestellung an.
-export const reset=()=>serial(async()=>{
- dropNext=false;resetBlobs();
+// klein: Startumfang nur mit Selbstabholung und den geprüften Artikeln, sonst ganze Karte mit Lieferung.
+export const reset=(klein=!!KLEIN)=>serial(async()=>{
+ dropNext=false;resetBlobs();env.NEBU_TEILKARTE=klein?KLEIN:'';
  await query('TRUNCATE nebu_audit, nebu_rate_limits, nebu_push_subscriptions, nebu_settings, nebu_staff_sessions, nebu_staff, nebu_orders, nebu_day_counters CASCADE');
  await api('staff-admin',{action:'bootstrap',setupCode:env.NEBU_OWNER_SETUP_CODE,...LOGINS.owner});
  const s=await api('staff-login',{action:'login',codeOnly:true,pin:LOGINS.owner.pin,device:'Testbereich'});
  await api('staff-admin',{action:'create',...LOGINS.staff,role:'staff'},s.token);
- await tx(async db=>{await setSetting(db,'orderingMode','online','Testbereich');await setSetting(db,'fahrzeitAufschlag',{hin:3,rueck:3},'Testbereich')}); // 3 + 3 Min.: vom Inhaber für die Vorschau freigegeben
- try{await place()}catch{} // vor Öffnung oder nach der letzten Ankunft bleibt die Liste leer
+ await tx(async db=>{await setSetting(db,'orderingMode','online','Testbereich');await setSetting(db,'fahrzeitAufschlag',{hin:3,rueck:3},'Testbereich');if(klein)await setSetting(db,'lieferschalter',{lieferung:false,abholung:true,fahrer:true,sammelfahrten:true},'Testbereich')}); // 3 + 3 Min.: vom Inhaber für die Vorschau freigegeben
+ try{await place(klein?{fulfillment:'pickup',address:'',bell:'',floor:'',cart:KLEIN.split(',').slice(0,2).map(id=>({id,qty:1}))}:{})}catch{} // vor Öffnung oder nach der letzten Ankunft bleibt die Liste leer
  listener((await query("SELECT count(*)::int AS n FROM nebu_orders WHERE status='new'")).rows[0].n);
  ownerSession={r:s.refreshToken,s:Date.parse(s.sessionEndsAt),n:LOGINS.owner.name,o:'owner'};
  return ownerSession;

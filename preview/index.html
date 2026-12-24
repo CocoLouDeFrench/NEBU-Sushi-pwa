@@ -56,6 +56,9 @@ progress{width:min(320px,70vw);height:10px;accent-color:var(--gold);justify-self
   <select id="who" aria-label="Testkunde"></select>
   <div><button id="fill" type="button">Warenkorb und Daten einsetzen</button><button id="drop" type="button">Nächste Bestellung: Verbindung abbrechen</button></div>
   <p id="streckenInfo">Entfernungen sind nachgestellt. Andere Adressen mit Hausnummer zählen als 2,1 km.</p></div>
+ <div id="kartenTest"><h2>Kleine Abholkarte</h2>
+  <div><button id="alt" type="button">Alten Warenkorb einsetzen</button></div>
+  <p>Legt Artikel dazu, die nicht auf der kleinen Karte stehen. Online-Bestellung und WhatsApp müssen sie ablehnen. Auf WhatsApp umschalten: in NEBU Control unter 👥 „Team und Einstellungen“.</p></div>
  <div><h2>Uhrzeit</h2>
   <div><button type="button" data-plus="10">+10 Minuten</button><button type="button" data-plus="30">+30 Minuten</button></div>
   <p>Lieferung wird ab 16:00 Uhr angenommen, letzte Ankunft ist 20:45 Uhr.</p></div>
@@ -66,6 +69,7 @@ progress{width:min(320px,70vw);height:10px;accent-color:var(--gold);justify-self
   <p>NEBU Control ist als Inhaber „Chef“ angemeldet (PIN 482915). Mitarbeiterin: „Mia“, PIN 736251. Passwort für den Admin-Bereich im Shop: vorschau.</p></div>
  <div><h2>Von vorn beginnen</h2>
   <select id="startAt" aria-label="Startzeit"><option value="15:30">Um 15:30 Uhr (vor der Öffnung)</option><option value="18:30" selected>Um 18:30 Uhr (normaler Betrieb)</option><option value="19:55">Um 19:55 Uhr (kurz vor der letzten Lieferung)</option></select>
+  <select id="umfang" aria-label="Karte" style="margin-top:8px"></select>
   <div><button id="restart" type="button">Alles löschen und neu starten</button></div>
   <p>Auch beim Neuladen der Seite beginnt der Test von vorn.</p></div>
  <p id="helpMsg" role="status"></p>
@@ -95,14 +99,18 @@ const CUSTOMERS=[
  {label:'Preisgrenze, 1.500 m: Testgrenze 2 (3,50 €)',name:'Hugo Test',phone:'0211 5550180',address:'Testgrenze 2, 40476'},
  {label:'Zu weit, 14 km: Benrather Schloßallee 100',name:'Emil Test',phone:'0211 5550150',address:'Benrather Schloßallee 100, 40597'},
  {label:'Gesperrt, Altstadt: Bolkerstraße 10',name:'Fee Test',phone:'0211 5550160',address:'Bolkerstraße 10, 40213'}];
-CUSTOMERS.forEach((c,i)=>$('who').append(new Option(c.label,i)));$('who').value=1;
+// Kleine Abholkarte = Startumfang: nur geprüfte Artikel, nur Selbstabholung. Ganze Karte = mit Lieferung, zum Planen.
+const KLEIN=/*KLEIN*/0;let klein=KLEIN>0;
+if(KLEIN)$('umfang').append(new Option('Kleine Abholkarte ('+KLEIN+' Artikel)','klein'));$('umfang').append(new Option('Ganze Karte mit Lieferung (Planung)','ganz'));
+function kunden(){$('who').replaceChildren(...CUSTOMERS.flatMap((c,i)=>klein&&c.address?[]:[new Option(c.label,i)]));if(!klein)$('who').value=1;$('kartenTest').hidden=!klein;$('streckenInfo').hidden=klein}
+kunden();
 const say=t=>{$('helpMsg').textContent=t};
 const showClock=()=>{$('clock').textContent=new Date().toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'})+' Uhr'};
 // Heutiger Tag, gewünschte Uhrzeit in Düsseldorf
 function setClock(hhmm){const p=t=>new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(t).split(':').reduce((h,m)=>h*60+Number(m),0);
  const real=RealDate.now(),[h,m]=hhmm.split(':').map(Number);clockState.off=(h*60+m-p(real))*60000;showClock()}
 const post=(f,m)=>f?.contentWindow?.postMessage(m,'*');
-function open(id,src,store={}){frames[id]?.remove();const f=document.createElement('iframe');f.title=id==='shop'?'Shop':'NEBU Control';f.name=JSON.stringify({off:clockState.off,ls:store,ss:{}});f.src=src;frames[id]=f;$(id==='shop'?'paneShop':'paneControl').append(f)}
+function open(id,src,store={}){frames[id]?.remove();const f=document.createElement('iframe');f.title=id==='shop'?'Shop':'NEBU Control';f.name=JSON.stringify({off:clockState.off,ls:store,ss:{},ganz:!klein});f.src=src;frames[id]=f;$(id==='shop'?'paneShop':'paneControl').append(f)}
 function view(v){main.dataset.view=v;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===v)))}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>view(b.dataset.view));
 const help=on=>{$('help').hidden=!on;$('toggleHelp').setAttribute('aria-expanded',String(on))};
@@ -120,10 +128,12 @@ NebuServer.onNewOrders(n=>{$('badge').hidden=!n;$('badge').textContent=n});
 const launch=session=>{open('shop','shop.html');open('control','control.html',{'nebu-staff-device':JSON.stringify(session)})};
 
 $('fill').onclick=()=>{view('shop');post(frames.shop,{nebu:'fill',customer:CUSTOMERS[$('who').value]});help(false)};
+const ALT=/*ALT*/[];
+$('alt').onclick=()=>{view('shop');post(frames.shop,{nebu:'fill',customer:{...CUSTOMERS[0],alt:ALT}});help(false)};
 $('drop').onclick=()=>{NebuServer.dropNextOrder();say('Bei der nächsten Bestellung geht die Antwort verloren. Danach erneut bestellen: Es darf nur eine Bestellung ankommen.')};
 $('legacy').onclick=async()=>{const id=await NebuServer.addLegacy();view('control');say('Altbestellung #'+id+' angelegt. Sie steht unter Zubereitung und im Fahrerplan.')};
 document.querySelectorAll('[data-plus]').forEach(b=>b.onclick=()=>{clockState.off+=b.dataset.plus*60000;showClock();Object.values(frames).forEach(f=>post(f,{nebu:'time',off:clockState.off}));say('Die Testuhr steht auf '+$('clock').textContent+'.')});
-$('restart').onclick=async()=>{$('restart').disabled=true;setClock($('startAt').value);launch(await NebuServer.reset());$('restart').disabled=false;view('shop');say('Neu gestartet.')};
+$('restart').onclick=async()=>{$('restart').disabled=true;setClock($('startAt').value);klein=$('umfang').value==='klein';kunden();launch(await NebuServer.reset(klein));$('restart').disabled=false;view('shop');say('Neu gestartet.')};
 
 const SIZES={'db/pglite.wasm':0,'db/initdb.wasm':0,'db/pglite.data':0};/*SIZES*/
 const total=Object.values(SIZES).reduce((a,b)=>a+b,0);let got=0;

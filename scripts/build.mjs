@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {ladeBetreiber,offeneAngaben,impressum,datenschutz,fusszeile} from './rechtstexte.mjs';
 import {ladeAllergene,offeneGerichte,speisen,allergeneScript,allergeneSeite} from './allergene.mjs';
+import {pruefeTeilkarte,kuerzeShop} from './teilkarte.mjs';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
 const OUT=path.join(ROOT,'dist');
 const ENV=process.env.NEBU_ENV==='live'?'live':'test';
@@ -18,6 +19,8 @@ const betreiber=ladeBetreiber(),allergene=ladeAllergene(),ohne=offeneGerichte(al
 const offen=[...offeneAngaben(betreiber),...(ohne?['Allergene und Zusatzstoffe: '+ohne+' von '+speisen.length+' Artikeln (shop-addon/allergene.json)']:[])];
 // Schutz: Live geht erst, wenn alle Pflichtangaben bestätigt sind. NEBU_ENTWURF=1 nur für lokale Prüfungen.
 if(ENV==='live'&&offen.length&&process.env.NEBU_ENTWURF!=='1'){console.error('Live-Build gestoppt. Noch offen (shop-addon/betreiber.json):\n- '+offen.join('\n- '));process.exit(1)}
+// Kleine Karte (NEBU_TEILKARTE): hebt den Schutz oben nicht auf.
+const karte=pruefeTeilkarte(process.env.NEBU_TEILKARTE,allergene);
 fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT);
 // Zugangsschutz: nur die Testseite. Ohne ausreichend langen Zugangscode bricht der Build auf Netlify ab, die alte Fassung bleibt stehen.
 const EDGE=path.join(ROOT,'dist-edge');fs.rmSync(EDGE,{recursive:true,force:true});fs.mkdirSync(EDGE);
@@ -28,7 +31,7 @@ if(ENV==='test'){
 
 const ADDON='<script src="/allergene.js" defer></script><script src="/nebu-online.js" defer></script>';
 function shopHtml({imageBase=''}={}){
- let html=fs.readFileSync(r('index.html'),'utf8');
+ let html=kuerzeShop(fs.readFileSync(r('index.html'),'utf8'),karte);
  if(!html.includes('</body>'))throw Error('index.html ohne </body>');
  if(imageBase)html=html.replace(/(["'(])images\//g,'$1'+imageBase+'images/');
  return html.replace('</body>',()=>fusszeile(betreiber)+'\n'+ADDON+'\n</body>');
@@ -71,4 +74,4 @@ if(ENV==='live'){
  write('_headers',headers("'self' data: https://shop.nebusushi.com")+'/*\n  X-Robots-Tag: noindex, nofollow\n');
 }
 // Druckdienst-Paket bleibt bewusst nicht öffentlich: es wird als ZIP direkt an den Restaurant-PC gegeben.
-console.log('NEBU build ('+ENV+(LIEFERUNG?'':', nur Selbstabholung')+') → dist/: '+fs.readdirSync(OUT).join(', '));
+console.log('NEBU build ('+ENV+(LIEFERUNG?'':', nur Selbstabholung')+(karte?', kleine Karte: '+karte.length+' Artikel':'')+') → dist/: '+fs.readdirSync(OUT).join(', '));

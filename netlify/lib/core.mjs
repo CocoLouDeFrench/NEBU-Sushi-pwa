@@ -19,6 +19,8 @@ export const config={
  // Start nur mit Selbstabholung von Hand: „lieferung“ und „druckautomatik“ bleiben live gesperrt, bis der Inhaber sie freigibt
  // (NEBU_FREIGABEN im Live-Projekt, z. B. „lieferung,druckautomatik“). Ein Schalter in NEBU Control allein genügt nicht.
  frei(name){return this.environment==='test'||env('NEBU_FREIGABEN').split(',').some(x=>x.trim()===name)},
+ // Kleine Karte: Kennungen der bestellbaren Artikel, leer = ganze Karte (netlify/lib/teilkarte.mjs).
+ get teilkarte(){return env('NEBU_TEILKARTE')},
  // Eigene Adresse laut Netlify (nicht aus der Anfrage), Grundlage für Face ID.
  get siteHost(){try{return new URL(env('URL')).hostname}catch{return ''}},
  get printAgentToken(){return env('NEBU_PRINT_AGENT_TOKEN')},

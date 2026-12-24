@@ -28,21 +28,23 @@ async function attemptFor(content){
 const clearAttempt=()=>{pending=null;try{sessionStorage.removeItem(PENDING_KEY)}catch{}};
 
 async function init(){
- try{const r=await post({action:'config'});if(!r.ok)return;cfg=r.data}catch{return}
- if(!cfg||cfg.orderingMode!=='online')return;
- try{const m=await fetch('/shop-product-map.json',{cache:'no-store'}).then(r=>r.json());idMap=new Map(m.products.map(p=>[p.shopKey,p.testId]))}catch{cfg=null;return}
- if(typeof window.renderCart!=='function')return;
- original=window.renderCart;karteAbgleichen();
+ let c;try{const r=await post({action:'config'});if(!r.ok)return;c=r.data}catch{return}
+ if(!c||typeof window.renderCart!=='function')return;
+ try{const m=await fetch('/shop-product-map.json',{cache:'no-store'}).then(r=>r.json());idMap=new Map(m.products.map(p=>[p.shopKey,p.testId]))}catch{return}
+ original=window.renderCart;sperren=c.disabled||[];karteAbgleichen();
  // Der Shop lädt seine eigene Ausverkauft-Liste nach. Danach gilt weiter auch die aus NEBU Control.
- const anwenden=window.applyMenuState;if(typeof anwenden==='function')window.applyMenuState=function(){const out=anwenden.apply(this,arguments);if(cfg)karteAbgleichen();return out};
+ const anwenden=window.applyMenuState;if(typeof anwenden==='function')window.applyMenuState=function(){const out=anwenden.apply(this,arguments);karteAbgleichen();return out};
+ // Öffnung, Schalter, Zubereitungszeit und Sperren können sich ändern, während die Seite offen ist.
+ const open=window.openCart;if(typeof open==='function')window.openCart=function(){refresh();return open.apply(this,arguments)};
+ document.addEventListener('visibilitychange',refresh);
+ if(c.orderingMode!=='online')return; // WhatsApp: Shop bleibt wie bisher, nur Gesperrtes fehlt
+ cfg=c;
  window.renderCart=function(){remember();const out=original.apply(this,arguments);try{transform();restore()}catch(e){console.warn('NEBU online',e&&e.message)}return out};
  if(cfg.pickup===false&&cfg.delivery!==false)form.fulfillment='delivery';
  intro=document.querySelector('.hero p');introText=intro?.textContent;if(intro&&cfg.delivery!==false)intro.textContent=cfg.pickup===false?'Frisch zubereitet und bequem nach Hause geliefert.':'Frisch zubereitet zur Abholung oder Lieferung.';
  activeOrderBanner();
  try{window.renderCart()}catch{}
- // Öffnung, Schalter und Zubereitungszeit können sich ändern, während die Seite offen ist.
- const open=window.openCart;if(typeof open==='function')window.openCart=function(){refresh();return open.apply(this,arguments)};
- document.addEventListener('visibilitychange',refresh);setInterval(refresh,60000);
+ setInterval(()=>{if(cfg)refresh()},60000);
 }
 // Notfall: Team schaltet auf WhatsApp zurück. Ohne Neuladen, damit Warenkorb und Eingaben erhalten bleiben.
 function zurueckZuWhatsApp(){
@@ -52,23 +54,26 @@ function zurueckZuWhatsApp(){
 }
 let refreshedAt=0;
 async function refresh(){
- if(!cfg||document.visibilityState==='hidden'||busy||Math.abs(Date.now()-refreshedAt)<5000)return;
+ if(!idMap||document.visibilityState==='hidden'||busy||Math.abs(Date.now()-refreshedAt)<5000)return;
  refreshedAt=Date.now();
  try{
   const r=await post({action:'config'});
-  if(!r.ok||busy||!cfg)return;
+  if(!r.ok||busy)return;
+  const neu=JSON.stringify(r.data.disabled||[])!==JSON.stringify(sperren);sperren=r.data.disabled||[];if(neu)karteAbgleichen();
+  if(!cfg){if(neu&&document.getElementById('customerName')){remember();window.renderCart();restore()}return}
   if(r.data.orderingMode==='whatsapp')return zurueckZuWhatsApp();
   if(r.data.orderingMode!=='online'||JSON.stringify(r.data)===JSON.stringify(cfg))return;
-  cfg=r.data;karteAbgleichen();if(cfg.pickup===false&&cfg.delivery!==false)form.fulfillment='delivery';
+  cfg=r.data;if(cfg.pickup===false&&cfg.delivery!==false)form.fulfillment='delivery';
   const id=document.activeElement?.id,message=document.getElementById('nebuMsg')?.textContent;
   window.renderCart();setMsg(message);if(id)queueMicrotask(()=>document.getElementById(id)?.focus({preventScroll:true}));
  }catch{}
 }
 // Ausverkauftes aus NEBU Control schon in der Karte und bei den Saucen zeigen, nicht erst beim Absenden.
-const gesperrt=new Set();
+// Gilt auch im WhatsApp-Weg, dort prüft kein Server mehr nach.
+const gesperrt=new Set();let sperren=[];
 function karteAbgleichen(){
  if(typeof menu==='undefined'||typeof window.renderMenu!=='function')return;
- const weg=new Set(cfg.disabled||[]);let neu=false;
+ const weg=new Set(sperren);let neu=false;
  for(const s of menu)for(const p of s.items){const id=idMap.get(s.category+'||'+p.name);
   if(weg.has(id)){gesperrt.add(id);if(p.available){p.available=false;neu=true}}
   else if(gesperrt.delete(id)&&!p.available){p.available=true;neu=true}}
@@ -124,6 +129,7 @@ async function submit(){
  if(busy)return;
  const val=id=>(document.getElementById(id)?.value||'').trim();
  const customer=val('customerName'),phone=val('customerPhone'),notes=val('orderNote');
+ const problem=typeof window.cartProblem==='function'?window.cartProblem():'';if(problem)return setMsg(problem);
  if(!customer)return setMsg('Bitte deinen Namen eintragen.');
  if(!phone)return setMsg('Bitte deine Telefonnummer eintragen.');
  if(form.fulfillment==='delivery'&&form.address.trim().length<8)return setMsg('Bitte die vollständige Lieferadresse eintragen.');
