@@ -9,6 +9,8 @@ import {ladeAllergene,offeneGerichte,speisen,allergeneScript,allergeneSeite} fro
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
 const OUT=path.join(ROOT,'dist');
 const ENV=process.env.NEBU_ENV==='live'?'live':'test';
+// Wie config.frei() in netlify/lib/core.mjs: live ohne Freigabe nur Selbstabholung.
+const LIEFERUNG=ENV==='test'||(process.env.NEBU_FREIGABEN||'').split(',').some(x=>x.trim()==='lieferung');
 const r=p=>path.join(ROOT,p);
 const copy=(from,to)=>{if(!fs.existsSync(r(from)))return false;fs.mkdirSync(path.dirname(path.join(OUT,to)),{recursive:true});fs.cpSync(r(from),path.join(OUT,to),{recursive:true});return true};
 const write=(to,content)=>{fs.mkdirSync(path.dirname(path.join(OUT,to)),{recursive:true});fs.writeFileSync(path.join(OUT,to),content)};
@@ -49,7 +51,7 @@ const headers=(img)=>`/*
   X-Robots-Tag: noindex, nofollow
 `;
 
-write('impressum.html',impressum(betreiber));write('datenschutz.html',datenschutz(betreiber));write('allergene.html',allergeneSeite(betreiber,allergene));write('allergene.js',allergeneScript(allergene));
+write('impressum.html',impressum(betreiber));write('datenschutz.html',datenschutz(betreiber,{lieferung:LIEFERUNG}));write('allergene.html',allergeneSeite(betreiber,allergene));write('allergene.js',allergeneScript(allergene));
 if(ENV==='live'){
  write('index.html',shopHtml());
  for(const f of ['images','nebu-logo.png','nebu-logo-web.png','robots.txt','sitemap.xml'])copy(f,f); // nebu-logo.png bleibt für fremde Verweise erreichbar
@@ -69,4 +71,4 @@ if(ENV==='live'){
  write('_headers',headers("'self' data: https://shop.nebusushi.com")+'/*\n  X-Robots-Tag: noindex, nofollow\n');
 }
 // Druckdienst-Paket bleibt bewusst nicht öffentlich: es wird als ZIP direkt an den Restaurant-PC gegeben.
-console.log('NEBU build ('+ENV+') → dist/: '+fs.readdirSync(OUT).join(', '));
+console.log('NEBU build ('+ENV+(LIEFERUNG?'':', nur Selbstabholung')+') → dist/: '+fs.readdirSync(OUT).join(', '));

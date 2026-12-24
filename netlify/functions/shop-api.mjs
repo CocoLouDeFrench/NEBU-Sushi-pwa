@@ -68,9 +68,16 @@ function checkCart(requested,disabled){
  return {items,subtotalCents,pfandCents}; // Pfand zählt nicht zum Mindestbestellwert
 }
 
+// Lieferung aus: ablehnen, bevor die Adresse an den Kartendienst geht.
+async function lieferungAus(){
+ const s=await getSetting('lieferschalter');
+ return s.lieferung===true?null:{error:'Lieferung ist gerade nicht verfügbar.',code:'LIEFERUNG_AUS',offerPickup:s.abholung===true};
+}
+
 // Vorabprüfung für die Kasse: Gebühr, Mindestwert, voraussichtliche Ankunft. Legt nichts an.
 async function quote(req,body){
  if(!clientIp(req))return json({error:'Adressprüfung derzeit nicht verfügbar'},503);
+ const aus=await lieferungAus();if(aus)return json({eligible:false,code:aus.code,message:aus.error,offerPickup:aus.offerPickup});
  if(await limited(req,'addr',[[15,900]]))return json({error:'Zu viele Adressprüfungen. Bitte kurz warten.'},429);
  const checked=checkCart(body.cart,await disabledIds());if(checked.error)return json({error:checked.error},checked.status);
  if(!Object.hasOwn(PAYMENTS,body.payment??'bar'))return json({error:'Ungültige Zahlart'},422);
@@ -111,6 +118,7 @@ async function create(req,body){
  const fulfillment=body.fulfillment==='pickup'?'pickup':'delivery';let delivery=null;
  const payment=body.payment??'bar';if(!Object.hasOwn(PAYMENTS,payment)||(fulfillment==='pickup'&&payment!=='bar'))return json({error:'Diese Zahlart ist nicht möglich.'},422);
  if(fulfillment==='pickup'&&(await getSetting('lieferschalter')).abholung!==true)return json({error:'Abholung ist gerade nicht verfügbar.'},409);
+ if(fulfillment==='delivery'){const aus=await lieferungAus();if(aus)return json(aus,422)}
  const address=fulfillment==='pickup'?'':String(body.address||'').slice(0,150);
  if(fulfillment==='delivery'){
   try{delivery=await checkAddress(address);if(!delivery.eligible)return json({error:delivery.message,offerPickup:true},422);if(subtotalCents<Math.round(delivery.minimum*100))return json({error:'Mindestbestellwert für diese Adresse: '+delivery.minimum.toFixed(2).replace('.',',')+' €.',offerPickup:true},422)}

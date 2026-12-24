@@ -50,22 +50,23 @@ ${f.register.status==='entfaellt'?'':`<h2>Handelsregister</h2>
 <p>${feld(f,'schlichtung')}</p>
 <h2>Haftung für Links</h2>
 <p>Trotz sorgfältiger inhaltlicher Kontrolle übernehmen wir keine Haftung für die Inhalte externer Links. Für den Inhalt der verlinkten Seiten sind ausschließlich deren Betreiber verantwortlich.</p>`);
-export const datenschutz=f=>seite(f,'Datenschutz',`${f.rechtspruefung.status==='ok'?'':'<p><mark>Text vor der Veröffentlichung rechtlich prüfen lassen</mark></p>\n'}<h2>Verantwortlich</h2>
+// lieferung:false = Start nur mit Selbstabholung, dann ohne Lieferadresse und Kartendienst
+export const datenschutz=(f,{lieferung=true}={})=>seite(f,'Datenschutz',`${f.rechtspruefung.status==='ok'?'':'<p><mark>Text vor der Veröffentlichung rechtlich prüfen lassen</mark></p>\n'}<h2>Verantwortlich</h2>
 <p>${feld(f,'inhaber')}, ${feld(f,'firma')}, ${feld(f,'strasse')}, ${feld(f,'ort')}<br>E-Mail: ${feld(f,'email')}, Telefon: ${feld(f,'telefon')}</p>
 <h2>Aufruf der Seite</h2>
 <p>Der Shop liegt bei Netlify, Inc. (USA). Beim Aufruf verarbeitet Netlify technisch nötige Daten wie IP-Adresse, Zeitpunkt und aufgerufene Seite, damit die Seite ausgeliefert wird und sicher bleibt (Art. 6 Abs. 1 lit. f DSGVO). Vertrag zur Auftragsverarbeitung und Grundlage der Übermittlung in die USA: ${feld(f,'hoster')}</p>
 <h2>Online-Bestellung</h2>
-<p>Für deine Bestellung verarbeiten wir Name, Telefonnummer, bestellte Artikel, Beträge, Zahlart und Zeiten. E-Mail-Adresse und Sonderwünsche sind freiwillig. Bei Lieferung kommen Adresse, Klingelname, Etage und Fahrstrecke dazu. Rechtsgrundlage ist die Erfüllung des Vertrags (Art. 6 Abs. 1 lit. b DSGVO). Zugriff haben nur angemeldete Mitarbeitende. Auf dem Küchenbon stehen Name, Bestellnummer, Artikel, Sonderwünsche und Zeiten.</p>
+<p>Für deine Bestellung verarbeiten wir Name, Telefonnummer, bestellte Artikel, Beträge, Zahlart und Zeiten. E-Mail-Adresse und Sonderwünsche sind freiwillig. ${lieferung?'Bei Lieferung kommen Adresse, Klingelname, Etage und Fahrstrecke dazu. ':''}Rechtsgrundlage ist die Erfüllung des Vertrags (Art. 6 Abs. 1 lit. b DSGVO). Zugriff haben nur angemeldete Mitarbeitende. Auf dem Küchenbon stehen Name, Bestellnummer, Artikel, Sonderwünsche und Zeiten.</p>${lieferung?`
 <h2>Adressprüfung bei Lieferung</h2>
-<p>Damit wir Entfernung und Lieferzeit berechnen können, sendet unser Server die eingegebene Adresse an den Kartendienst Nominatim der OpenStreetMap Foundation und die Koordinaten an den Routendienst OSRM. Name, Telefonnummer und IP-Adresse werden dabei nicht übermittelt (Art. 6 Abs. 1 lit. b DSGVO).</p>
+<p>Damit wir Entfernung und Lieferzeit berechnen können, sendet unser Server die eingegebene Adresse an den Kartendienst Nominatim der OpenStreetMap Foundation und die Koordinaten an den Routendienst OSRM. Name, Telefonnummer und IP-Adresse werden dabei nicht übermittelt (Art. 6 Abs. 1 lit. b DSGVO).</p>`:''}
 <h2>Schutz vor Missbrauch</h2>
-<p>Um massenhafte Anfragen zu verhindern, zählen wir Anfragen anhand einer verschlüsselten Kennung deiner IP-Adresse. Diese Zähler werden nach zwei Tagen gelöscht. Mehrere Bestellungen mit derselben Telefonnummer oder Adresse in kurzer Zeit werden zur Prüfung durch das Personal markiert (Art. 6 Abs. 1 lit. f DSGVO).</p>
+<p>Um massenhafte Anfragen zu verhindern, zählen wir Anfragen anhand einer verschlüsselten Kennung deiner IP-Adresse. Diese Zähler werden nach zwei Tagen gelöscht. Mehrere Bestellungen mit derselben Telefonnummer${lieferung?' oder Adresse':''} in kurzer Zeit werden zur Prüfung durch das Personal markiert (Art. 6 Abs. 1 lit. f DSGVO).</p>
 <h2>Speicher in deinem Browser</h2>
 <p>Nach dem Bestellen speichert dein Browser Bestellnummer und einen zufälligen Schlüssel, damit du den Status sehen kannst. Der Schlüssel gilt 48 Stunden. Beim Absenden merkt sich der Browser bis zum Schließen des Fensters eine Vorgangsnummer, damit keine doppelte Bestellung entsteht. Das ist für die Funktion nötig (§ 25 Abs. 2 TDDDG). Der Shop setzt keine Cookies zu Werbe- oder Analysezwecken.</p>
 <h2>Bestellung oder Kontakt über WhatsApp</h2>
 <p>Wenn du WhatsApp nutzt, verarbeitet WhatsApp Ireland Limited deine Telefonnummer und Nachrichten nach den eigenen Datenschutzregeln. Du kannst stattdessen online oder telefonisch bestellen.</p>
 <h2>Wie lange wir Daten speichern</h2>
-<p>Name, Telefonnummer, E-Mail, Adresse, Klingelname, Etage, Sonderwünsche und Fahrstrecke entfernen wir automatisch nach Abschluss der Bestellung. Frist: ${feld(f,'loeschfrist')}.</p>
+<p>${lieferung?'Name, Telefonnummer, E-Mail, Adresse, Klingelname, Etage, Sonderwünsche und Fahrstrecke':'Name, Telefonnummer, E-Mail und Sonderwünsche'} entfernen wir automatisch nach Abschluss der Bestellung. Frist: ${feld(f,'loeschfrist')}.</p>
 <p>Länger speichern wir sie nur in diesen Fällen:</p>
 <ul><li>Sie gehören zu Unterlagen, die wir gesetzlich aufbewahren müssen, zum Beispiel zu einer Rechnung auf deinen Namen. Buchungsbelege bewahren wir acht Jahre auf, Geschäftsbriefe sechs Jahre, jeweils ab Ende des Kalenderjahres (§ 147 AO, Art. 6 Abs. 1 lit. c DSGVO).</li><li>Eine Reklamation oder Forderung ist noch nicht geklärt (Art. 6 Abs. 1 lit. f DSGVO).</li></ul>
 <p>Artikel, Beträge, Zeiten und Zahlungsangaben bleiben ohne deinen Namen und deine Kontaktdaten für die Buchhaltung gespeichert.</p>

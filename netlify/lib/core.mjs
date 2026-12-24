@@ -16,6 +16,9 @@ export const config={
   const [code,bis]=env('NEBU_TEST_WIEDERHERSTELLUNG').split('|');
   return code.length>=16&&Date.parse(bis)>Date.now()?code:'';
  },
+ // Start nur mit Selbstabholung von Hand: „lieferung“ und „druckautomatik“ bleiben live gesperrt, bis der Inhaber sie freigibt
+ // (NEBU_FREIGABEN im Live-Projekt, z. B. „lieferung,druckautomatik“). Ein Schalter in NEBU Control allein genügt nicht.
+ frei(name){return this.environment==='test'||env('NEBU_FREIGABEN').split(',').some(x=>x.trim()===name)},
  // Eigene Adresse laut Netlify (nicht aus der Anfrage), Grundlage für Face ID.
  get siteHost(){try{return new URL(env('URL')).hostname}catch{return ''}},
  get printAgentToken(){return env('NEBU_PRINT_AGENT_TOKEN')},
@@ -91,7 +94,10 @@ export const DEFAULT_SETTINGS={
 };
 export async function getSetting(key,db=pool()){
  const r=await db.query('SELECT value FROM nebu_settings WHERE key=$1',[key]);
- return r.rows[0]?r.rows[0].value:structuredClone(DEFAULT_SETTINGS[key]);
+ const wert=r.rows[0]?r.rows[0].value:structuredClone(DEFAULT_SETTINGS[key]);
+ if(key==='lieferschalter'&&!config.frei('lieferung'))return {...wert,lieferung:false};
+ if(key==='kuechendruck'&&!config.frei('druckautomatik'))return 'manuell';
+ return wert;
 }
 export async function setSetting(db,key,value,by){
  await db.query('INSERT INTO nebu_settings (key,value,updated_at,updated_by) VALUES ($1,$2,now(),$3) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now(), updated_by=EXCLUDED.updated_by',[key,JSON.stringify(value),by||null]);

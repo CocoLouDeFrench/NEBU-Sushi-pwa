@@ -102,6 +102,11 @@ def export(ziel):
      ('3. Getreide und Nüsse benennen', 'Bei A (Gluten) und H (Schalenfrüchte) die genaue Sorte dazuschreiben, zum Beispiel Weizen oder Mandel.', ''),
      ('4. Zeile abschließen', '„Geprüft“ auf „Ja“ stellen. Erst dann übernimmt der Shop die Zeile. Auch Gerichte ohne Allergene brauchen das „Ja“.', ''),
      ('5. Datei zurückschicken', 'Ich übernehme sie in den Shop.', ''), (None, None, ''),
+     ('Mit ChatGPT ausfüllen', None, 'kopf'),
+     ('Was ChatGPT braucht', 'Diese Datei, gut lesbare Fotos der Zutatenlisten auf den Packungen und zu jedem Gericht, was wirklich hineinkommt.', ''),
+     ('Nichts raten', 'ChatGPT trägt nur ein, was auf einer Packung steht oder was du bestätigst. Die orangen Felder sind keine Vorlage. Bei fehlenden oder unklaren Angaben bleibt die Zeile offen.', ''),
+     ('Nur du setzt „Ja“', 'ChatGPT lässt „Geprüft“ leer. Du vergleichst jede Zeile mit der Packung, stellst dann auf „Ja“ und trägst Name und Datum ein.', ''),
+     ('Aufbau nicht ändern', 'Blattnamen, Spalten, Reihenfolge, Nummern und Gerichte bleiben gleich, die grauen Zeilen auch. Sonst kann ich die Datei nicht einlesen. Als Excel-Datei (.xlsx) speichern.', ''), (None, None, ''),
      ('Farben', None, 'kopf'),
      ('Orange', 'Suchhilfe: Bei solchen Zutaten kommt das oft vor. Es ist keine Aussage über euer Gericht. Auch hellgelbe Felder prüfen.', 'hell'),
      ('Hellgelb', 'Zum Ausfüllen', 'gelb'), ('Grau', 'Mixboxen: füllen sich aus den einzelnen Sorten von selbst.', 'grau'), (None, None, ''),
@@ -124,9 +129,11 @@ def export(ziel):
     wb.save(ziel); print(f'{len(SPEISEN)} Zeilen → {ziel}')
 
 def importieren(quelle, ziel):
-    ws = load_workbook(quelle)['Liste']; t = lambda r, c: str(ws.cell(r, c).value or '').strip(); fehler, g, gesehen = [], {}, set()
+    wb = load_workbook(quelle)
+    if 'Liste' not in wb.sheetnames: sys.exit('Das Blatt „Liste“ fehlt.')
+    ws = wb['Liste']; t = lambda r, c: str(ws.cell(r, c).value or '').strip(); fehler, g, gesehen = [], {}, set()
     namen = {s['id']: s['name'] for s in SPEISEN}
-    if [t(KOPF, C_A + i).split()[0] for i in range(len(A))] != [k for k, _ in A] or [t(KOPF, C_Z + i).split()[0] for i in range(len(Z))] != [k for k, _ in Z]: sys.exit('Spalten wurden verändert.')
+    if [t(KOPF, C_A + i).split()[:1] for i in range(len(A))] != [[k] for k, _ in A] or [t(KOPF, C_Z + i).split()[:1] for i in range(len(Z))] != [[k] for k, _ in Z] or t(KOPF, C_OK) != 'Geprüft': sys.exit('Spalten wurden verändert.')
     for r in range(START, ws.max_row + 1):
         i = t(r, C_ID)
         if not i: continue

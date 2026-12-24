@@ -89,6 +89,18 @@ test('legal pages: linked from shop and status page, gaps are marked, live build
  if(offen)assert.throws(()=>build('live',{NEBU_ENTWURF:''}),/Live-Build gestoppt/);else assert.doesNotThrow(()=>build('live',{NEBU_ENTWURF:''}));
 });
 
+test('Start nur mit Selbstabholung: Shop, Datenschutz und Live-Build nennen keine Lieferung',{skip},async()=>{
+ const t=await boot({config:{orderingMode:'online',accepting:true,prepTime:'ca. 35 Minuten',disabled:[],pickup:true,delivery:false}});addFirst(t);
+ const text=t.d.querySelector('#cartContent').textContent+t.d.querySelector('.hero').textContent;
+ assert.match(text,/Selbstabholung bei NEBU Sushi, Derendorfer Straße 9/);assert.match(text,/Deine Abholzeit bestätigen/);
+ assert.equal([...t.d.querySelectorAll('#cartContent button')].some(b=>/Lieferung/.test(b.textContent)),false);
+ assert.equal(t.d.querySelector('#nebuDelivery').style.display,'none');
+ const lesen=()=>fs.readFileSync(path.join(ROOT,'dist/datenschutz.html'),'utf8');
+ assert.match(build('live'),/nur Selbstabholung/);assert.doesNotMatch(lesen(),/Liefer|Nominatim|OSRM|Klingel|Adresse in kurzer/);
+ assert.match(lesen(),/<p>Name, Telefonnummer, E-Mail und Sonderwünsche entfernen wir/);
+ build('live',{NEBU_FREIGABEN:'lieferung'});assert.match(lesen(),/Nominatim/);
+});
+
 test('allergens: unchecked dishes never look allergen-free, checked data is shown in product window and overview',async()=>{
  const datei=path.join(os.tmpdir(),'nebu-allergene-'+process.pid+'.json'),lade=g=>{fs.writeFileSync(datei,JSON.stringify({gerichte:g}));return ladeAllergene(datei)};
  const d=lade({p015:{a:['A','D'],z:['1'],getreide:'Weizen',spuren:'Sesam'},p012:{a:[],z:[]}});

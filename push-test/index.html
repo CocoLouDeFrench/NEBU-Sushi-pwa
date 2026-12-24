@@ -179,7 +179,7 @@ async function render(){
    h('button',{type:'submit'},'Zurückstellen')),
   preview.zurueckgestellt.length?h('table',{},h('tbody',{},preview.zurueckgestellt.map(x=>h('tr',{},h('td',{style:'overflow-wrap:anywhere'},nummer(x)),h('td',{},x.grund==='rechnung'?'Rechnung, bis Ende '+(Number(x.bis.slice(0,4))-1):'Reklamation'),h('td',{className:'rowbtns'},h('button',{type:'button',on:{click:()=>{if(confirm('Zurückstellung für '+nummer(x)+' aufheben? Die Kundendaten werden dann nach der normalen Frist entfernt.'))run(()=>api({action:'retention-hold',id:x.id,grund:null}),'Zurückstellung aufgehoben')}}},'Aufheben')))))):h('p',{className:'note'},'Keine Bestellung zurückgestellt.'));
  const auditList=h('div',{className:'auditlist'},h('table',{},h('tbody',{},audit.entries.map(a=>h('tr',{},h('td',{},fmt(a.at)),h('td',{},a.staff_name||'–'),h('td',{},actionName(a.action)),h('td',{},a.order_id?nummer({id:a.order_id,nr:a.nr,nrTag:a.nrTag}):''))))));
- root.replaceChildren(mode,druck,surcharge,team,devices,faceid,privacy,h('section',{},h('h3',{},'Protokoll (letzte 60)'),auditList));
+ root.replaceChildren(mode,...(settings.frei?.druckautomatik===false?[]:[druck]),...(settings.frei?.lieferung===false?[]:[surcharge]),team,devices,faceid,privacy,h('section',{},h('h3',{},'Protokoll (letzte 60)'),auditList));
 }
 btn.onclick=()=>{$('teamOverlay').hidden=false;render()};
 $('teamClose').onclick=()=>{$('teamOverlay').hidden=true};
@@ -192,7 +192,8 @@ async function send(body){$('lieferFehler').hidden=true;try{await remoteApi('POS
 function render(){
  const d=window.nebuLieferung;$('fahrerplan').hidden=!d||!staffToken;if(!d)return;
  const now=Date.now(),key=JSON.stringify(d);if(key===last)return;last=key;
- $('lieferSchalter').replaceChildren(...Object.entries(NAMES).map(([k,label])=>{const c=h('input',{type:'checkbox',checked:d.schalter[k]===true,id:'schalter-'+k});c.onchange=()=>{c.disabled=true;send({action:'delivery-settings',set:{[k]:c.checked}})};return h('label',{},c,label)}));
+ $('fahrerplanTitel').textContent=d.frei===false?'Abholung':'Fahrerplan';
+ $('lieferSchalter').replaceChildren(...Object.entries(NAMES).filter(([k])=>d.frei!==false||k==='abholung').map(([k,label])=>{const c=h('input',{type:'checkbox',checked:d.schalter[k]===true,id:'schalter-'+k});c.onchange=()=>{c.disabled=true;send({action:'delivery-settings',set:{[k]:c.checked}})};return h('label',{},c,label)}));
  const ueberfaellig=d.plan.some(t=>t.ueberfaellig);
  const tours=d.plan.map(t=>{
   const away=t.status==='unterwegs';
@@ -202,6 +203,7 @@ function render(){
   return h('div',{className:'tourcard'},h('h3',{},head),h('small',{className:t.ueberfaellig?'spaet':'muted'},sub),h('ol',{},rows),away&&!t.stopps.length?h('button',{type:'button',onclick:()=>send({action:'driver-back'})},'Fahrer ist zurück'):null);
  });
  const a=d.aufschlag;if(a&&(a.hin||a.rueck))tours.push(h('small',{className:'muted'},'Fahrzeiten mit Aufschlag: Hinfahrt +'+a.hin+' Min., Rückfahrt +'+a.rueck+' Min.'));
+ if(d.frei===false&&!d.plan.length)return $('tourListe').replaceChildren(h('p',{className:'muted'},'Der Shop nimmt nur Selbstabholung an. Lieferung ist nicht freigegeben.'));
  $('tourListe').replaceChildren(...(d.plan.length?tours:[h('p',{className:'muted'},d.schalter.fahrer?'Keine offenen Touren, der Fahrer ist frei.':'Kein Fahrer im Dienst: Der Shop nimmt gerade keine Lieferungen an.'),...tours]));
 }
 window.addEventListener('nebu-lieferung',render);window.addEventListener('nebu-session',()=>{if(!staffRefresh){window.nebuLieferung=null;last='';$('fahrerplan').hidden=true;$('tourListe').replaceChildren()}});

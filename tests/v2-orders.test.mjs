@@ -187,6 +187,29 @@ test('live environment: ordering closed until owner switches to online (WhatsApp
  }finally{env.NEBU_ENV='test'}
 });
 
+test('Live-Start nur mit Selbstabholung: Lieferung und Druckautomatik bleiben gesperrt, bis der Inhaber sie freigibt',async()=>{
+ env.NEBU_ENV='live';
+ try{
+  const t=await staff(),set=s=>request(admin,{token:t,body:{action:'settings',set:s}}),schalter=s=>request(staffApi,{token:t,body:{action:'delivery-settings',set:s}});
+  await set({orderingMode:'online'});const cfg=()=>request(shop,{body:{action:'config'}});
+  assert.deepEqual([(await cfg()).pickup,(await cfg()).delivery],[true,false],'frische Datenbank');
+  const ein=await schalter({lieferung:true});assert.equal(ein.status,409);assert.match(ein.error,/nicht freigegeben/);
+  assert.equal((await set({kuechendruck:'automatisch'})).status,409);
+  // Auch ein alter gespeicherter Wert hebt die Sperre nicht auf.
+  await db.query(`INSERT INTO nebu_settings (key,value,updated_by) VALUES ('lieferschalter','{"lieferung":true,"abholung":true,"fahrer":true,"sammelfahrten":true}','alt'),('kuechendruck','"automatisch"','alt') ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`);
+  assert.equal((await cfg()).delivery,false);
+  // „außerhalb“ würde bei der Adressprüfung anders antworten: Die Adresse verlässt den Server nicht.
+  const lieferung={fulfillment:'delivery',address:'außerhalb 1, 40477'};
+  const r=await request(shop,{body:order(lieferung),ip:freshIp()});assert.equal(r.status,422);assert.equal(r.code,'LIEFERUNG_AUS');assert.equal(r.offerPickup,true);
+  assert.equal((await request(shop,{body:{action:'quote',cart:[{id:ITEM,qty:2}],address:lieferung.address},ip:freshIp()})).code,'LIEFERUNG_AUS');
+  const o=await place(),lage=await request(staffApi,{method:'GET',token:t});assert.equal(lage.lieferung.frei,false);assert.equal(lage.kuechendruck,'manuell');
+  const an=await upd(t,o.order.id,lage.orders[0].version,{status:'accepted',eta:30});assert.equal(an.order.kitchenPrint.status,'manual','kein Auftrag für den Druckdienst');
+  assert.deepEqual((await set({kuechendruck:'manuell'})).frei,{lieferung:false,druckautomatik:false});
+  env.NEBU_FREIGABEN='lieferung';assert.equal((await cfg()).delivery,true);assert.equal((await schalter({lieferung:false})).schalter.lieferung,false);
+  assert.equal((await set({kuechendruck:'automatisch'})).status,409,'jede Freigabe einzeln');
+ }finally{env.NEBU_ENV='test';delete env.NEBU_FREIGABEN}
+});
+
 test('live environment ignores the test customer key and old test secrets',async()=>{
  const {config}=await import('../netlify/lib/core.mjs');
  env.NEBU_ENV='live';env.NEBU_TEST_CUSTOMER_KEY='k';env.NEBU_TEST_SESSION_SECRET='x'.repeat(40);const s=env.NEBU_SESSION_SECRET;delete env.NEBU_SESSION_SECRET;

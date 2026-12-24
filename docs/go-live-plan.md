@@ -1,6 +1,6 @@
 # NEBU Bestellsystem – Weg in den Echtbetrieb
 
-Stand: 2026-12-23. Ziel: Kunden bestellen auf shop.nebusushi.com, das Team nimmt in NEBU Control (iPhones, Laden-PC) an und druckt den Küchenbon **von Hand**. Die Druckautomatik ist vom Inhaber bis auf Weiteres zurückgestellt.
+Stand: 2026-12-24. **Start ausschließlich mit Selbstabholung** (Inhaber, 24.12.2026). Lieferung und Druckautomatik bleiben deaktiviert. Ziel: Kunden bestellen auf shop.nebusushi.com, das Team nimmt in NEBU Control (iPhones, Laden-PC) an und druckt den Küchenbon **von Hand**. Die Druckautomatik ist vom Inhaber bis auf Weiteres zurückgestellt.
 
 ## Erledigt (TEST-Branch, getestet)
 - Sicherheits- und Datenschutzpunkte: siehe `docs/security-blockers.md` (alle Code-Befunde behoben).
@@ -12,7 +12,7 @@ Stand: 2026-12-23. Ziel: Kunden bestellen auf shop.nebusushi.com, das Team nimmt
 
 ## Entscheidungen des Inhabers (19.11.2026)
 - **Abholzeit:** Das Personal legt sie bei der Annahme fest (seit 23.12.2026: 10–90 Min. in 5-Minuten-Schritten). Keine Vorbestellung über den Online-Weg.
-- **Lieferung:** Abholung **und** Lieferung ab Start (bis 3 km Fahrstrecke, nicht Altstadt; seit 23.12.2026: unter 1,5 km 2,00 €/Mindestwert 25 €, ab 1,5 bis 3 km 3,50 €/40 €).
+- **Lieferung (geändert am 24.12.2026):** zum Start **aus**, nur Selbstabholung. Der Server sperrt Lieferung und Druckautomatik live, ein Schalter in NEBU Control allein genügt nicht. Shop, Datenschutzerklärung und NEBU Control richten sich danach. Regeln für später (bis 3 km Fahrstrecke, nicht Altstadt; seit 23.12.2026: unter 1,5 km 2,00 €/Mindestwert 25 €, ab 1,5 bis 3 km 3,50 €/40 €).
 - **Verwaltung:** Öffnungsstatus, Zubereitungszeit und Ausverkauft bleiben im bisherigen Shop-Admin; NEBU übernimmt sie automatisch. Öffnungszeiten live: 16:00–20:50 Uhr (Status „Automatisch“).
 - **Umstellung:** Bestehendes Live-Projekt wird erweitert, Online-Bestellung startet **aus**.
 
@@ -35,8 +35,8 @@ Stand: 2026-12-23. Ziel: Kunden bestellen auf shop.nebusushi.com, das Team nimmt
    - Meldung einer Datenpanne innerhalb von 48 Stunden (10.1), Löschung bis 90 Tage nach Vertragsende (12).
    - Netlify kann die Fassung ändern. Vor dem Start noch einmal das Datum vergleichen.
    - Offen für die rechtliche Prüfung: Laut Anlage I Nr. 4 dürfen keine besonderen Kategorien personenbezogener Daten eingegeben werden. Allergien im Feld „Sonderwünsche“ können Gesundheitsdaten sein. Deshalb steht am Feld seit 23.12.2026 der vom Inhaber freigegebene Hinweis, Allergien vor der Bestellung telefonisch zu klären und dort keine Gesundheitsdaten einzugeben.
-4. **Adressprüfung für Lieferung:** nutzt die öffentlichen Dienste OpenStreetMap-Nominatim und OSRM-Demo-Server. Für geringe Mengen geeignet, aber ohne Verfügbarkeitszusage. Kennt der Kartendienst die Hausnummer nicht, wird keine Lieferung angenommen (seit 23.12.2026; vorher wurde die Strecke bis zu einem beliebigen Punkt der Straße gerechnet). Der Kunde kann abholen oder anrufen. Ein eigener Adressbestand mit Fahrzeiten ist in Arbeit. Alternative später: eigener Kartendienst-Schlüssel.
-5. **Zeitaufschlag für Fahrten** in NEBU Control → 👥 → „Lieferung: Zeitaufschlag“ einstellen. Voreinstellung im Betrieb: 0 Minuten. In der privaten Vorschau gelten 3 Minuten hin und 3 zurück.
+4. **Adressprüfung für Lieferung** (erst mit der Lieferung nötig): nutzt die öffentlichen Dienste OpenStreetMap-Nominatim und OSRM-Demo-Server. Für geringe Mengen geeignet, aber ohne Verfügbarkeitszusage. Kennt der Kartendienst die Hausnummer nicht, wird keine Lieferung angenommen (seit 23.12.2026; vorher wurde die Strecke bis zu einem beliebigen Punkt der Straße gerechnet). Der Kunde kann abholen oder anrufen. Ein eigener Adressbestand mit Fahrzeiten ist in Arbeit. Alternative später: eigener Kartendienst-Schlüssel.
+5. **Zeitaufschlag für Fahrten** (erst mit der Lieferung nötig) in NEBU Control → 👥 → „Lieferung: Zeitaufschlag“ einstellen. Voreinstellung im Betrieb: 0 Minuten. In der privaten Vorschau gelten 3 Minuten hin und 3 zurück.
 6. **Allergene und Zusatzstoffe:** Leere Liste mit `python3 tools/allergene-liste.py export LISTE.xlsx` erzeugen, ausgefüllt mit `import LISTE.xlsx` übernehmen. Ungeprüfte Gerichte zeigen „Angaben folgen“, und der Live-Build bleibt gesperrt, bis alle 75 Artikel geprüft sind. Bezeichnungen der Zusatzstoffe vorher mit der Lebensmittelüberwachung abgleichen.
 7. Live-Werte in Netlify eintragen, Datenbank im Live-Projekt aktivieren (Anleitung unten).
 
@@ -48,9 +48,10 @@ Im Live-Netlify-Projekt (shop.nebusushi.com) eigene Werte – **nie** die Testwe
 | `NEBU_ENV=live` | schaltet Live-Verhalten (keine Test-Schlüssel, Bestellnummern „N…“) |
 | `NEBU_INHABER` | Vor- und Nachname für Impressum und Datenschutz, steht bewusst nicht im Repository. Wird beim Build gelesen |
 | `NEBU_UST_ID` | Umsatzsteuer-ID für das Impressum, steht ebenfalls nicht im Repository. Form und Prüfziffer prüft der Build |
+| `NEBU_FREIGABEN` | zum Start **nicht setzen**. Später nach ausdrücklicher Freigabe `lieferung`, `druckautomatik` oder beides mit Komma. Wirkt nach dem nächsten Deploy, danach noch den Schalter in NEBU Control einstellen |
 | `NEBU_SESSION_SECRET` | signiert Mitarbeiter-Sitzungen (≥ 32 Zeichen, zufällig) |
 | `NEBU_OWNER_SETUP_CODE` | einmalige Ersteinrichtung des Inhaber-Zugangs; danach löschen |
-| `NEBU_PRINT_AGENT_TOKEN` | eigener Token für den Live-Druckdienst |
+| `NEBU_PRINT_AGENT_TOKEN` | eigener Token für den Live-Druckdienst, zum Start nicht nötig |
 | `NEBU_VAPID_PUBLIC` / `NEBU_VAPID_PRIVATE` | eigenes Schlüsselpaar für Push |
 | `NEBU_VAPID_CONTACT` | z. B. `mailto:info@nebusushi.com` |
 Datenbank: Netlify Database im Live-Projekt aktivieren (eigene Datenbank, Migrationen laufen beim Deploy).

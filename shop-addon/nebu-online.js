@@ -75,6 +75,7 @@ function transform(){
  const pfand=pfandSumme();if(pfand)document.querySelector('#cartContent .cart-total')?.after(h('div',{id:'nebuPfand',style:'display:flex;justify-content:space-between;gap:12px;margin:-6px 0 14px;font-size:15px'},h('span',{},'zzgl. Pfand '+euroFmt(pfand)),h('strong',{},'zusammen '+euroFmt(Object.values(window.cart||cart).reduce((s,i)=>s+i.price*i.quantity,0)+pfand))));
  const phone=box.querySelector('#customerPhone'),note=box.querySelector('#orderNote');
  if(note)note.placeholder='Sonderwünsche (z. B. ohne Wasabi)';
+ if(cfg.delivery===false)form.fulfillment='pickup';
  const payBtn=(value,label)=>h('button',{type:'button',className:'pickup-mode-button'+(form.payment===value?' active':''),'aria-pressed':String(form.payment===value),on:{click:()=>{form.payment=value;window.renderCart()}}},label);
  const delivery=h('div',{id:'nebuDelivery',style:form.fulfillment==='delivery'?'':'display:none'},
   h('input',{id:'nebuAddress',type:'text',placeholder:'Straße, Hausnummer, PLZ *','aria-label':'Lieferadresse: Straße, Hausnummer, Postleitzahl',autocomplete:'street-address',maxLength:150,value:form.address,on:{input:e=>form.address=e.target.value}}),
@@ -84,8 +85,8 @@ function transform(){
   h('div',{className:'cart-notice'},'Zahlung beim Fahrer:'),
   h('div',{className:'pickup-mode-toggle',id:'nebuPayment'},payBtn('bar','Bar'),payBtn('paypal_qr','PayPal-QR')));
  const modeBtn=(mode,label)=>h('button',{type:'button',className:'pickup-mode-button'+(form.fulfillment===mode?' active':''),on:{click:()=>{form.fulfillment=mode;window.renderCart()}}},label);
- const toggle=h('div',{className:'pickup-mode-toggle'},cfg.pickup===false?null:modeBtn('pickup','Abholung'),cfg.delivery===false?null:modeBtn('delivery','Lieferung'));
- if(cfg.delivery===false)form.fulfillment='pickup';
+ // Eine Auswahl nur, wenn es etwas auszuwählen gibt.
+ const toggle=cfg.delivery===false?h('div',{className:'cart-notice',id:'nebuAbholort'},'Selbstabholung bei NEBU Sushi, Derendorfer Straße 9, 40479 Düsseldorf'):h('div',{className:'pickup-mode-toggle'},cfg.pickup===false?null:modeBtn('pickup','Abholung'),modeBtn('delivery','Lieferung'));
  const nothing=cfg.pickup===false&&cfg.delivery===false;
  const email=h('input',{id:'nebuEmail',type:'email',placeholder:'E-Mail (optional)','aria-label':'E-Mail, freiwillig',autocomplete:'email',maxLength:254,value:form.email,on:{input:e=>form.email=e.target.value}});
  const honeypot=h('input',{id:'nebuWebsite',type:'text',tabIndex:-1,autocomplete:'off',style:'position:absolute;left:-9999px;width:1px;height:1px;opacity:0','aria-hidden':'true'});
@@ -93,11 +94,11 @@ function transform(){
  const closed=closedNow();
  const button=h('button',{type:'button',className:'whatsapp-button',id:'nebuSubmit',style:'background:var(--gold);color:black'+(closed?';opacity:.45':''),disabled:closed,on:{click:submit}},'Zahlungspflichtig bestellen');
  const info=h('div',{className:'cart-notice'},
-  (form.fulfillment==='delivery'?'Bezahlung: '+(form.payment==='bar'?'bar':'per PayPal-QR')+' beim Fahrer.':'Bezahlung: bar bei Abholung.')+' Deine Abhol- bzw. Lieferzeit bestätigen wir direkt nach Annahme'+(cfg.prepTime?' (Zubereitung aktuell '+cfg.prepTime+')':'')+'. Den Status siehst du nach dem Absenden. Preise inkl. MwSt. Für frisch zubereitete Speisen besteht kein Widerrufsrecht (§ 312g Abs. 2 BGB). ',h('a',{href:'/datenschutz.html',style:'color:var(--gold)'},'Datenschutz'),' · ',h('a',{href:'/allergene.html',style:'color:var(--gold)'},'Allergene und Zusatzstoffe'),' · Fragen? ',h('a',{href:'tel:+4915730642210',style:'color:var(--gold)'},PHONE));
+  (form.fulfillment==='delivery'?'Bezahlung: '+(form.payment==='bar'?'bar':'per PayPal-QR')+' beim Fahrer.':'Bezahlung: bar bei Abholung.')+' Deine '+(cfg.delivery===false?'Abholzeit':'Abhol- bzw. Lieferzeit')+' bestätigen wir direkt nach Annahme'+(cfg.prepTime?' (Zubereitung aktuell '+cfg.prepTime+')':'')+'. Den Status siehst du nach dem Absenden. Preise inkl. MwSt. Für frisch zubereitete Speisen besteht kein Widerrufsrecht (§ 312g Abs. 2 BGB). ',h('a',{href:'/datenschutz.html',style:'color:var(--gold)'},'Datenschutz'),' · ',h('a',{href:'/allergene.html',style:'color:var(--gold)'},'Allergene und Zusatzstoffe'),' · Fragen? ',h('a',{href:'tel:+4915730642210',style:'color:var(--gold)'},PHONE));
  const anchor=phone||box.firstChild;
  anchor.after(toggle,delivery,email);
  if(note)note.after(honeypot);else box.append(honeypot);
- box.append(...(closed?[h('div',{className:'cart-notice',style:'color:#ffb3b3'},cfg.reason||(nothing?'Abholung und Lieferung sind gerade nicht verfügbar.':'')||'Wir nehmen gerade keine Bestellungen an.')]:[]),button,msg,info);
+ box.append(...(closed?[h('div',{className:'cart-notice',style:'color:#ffb3b3'},cfg.reason||(nothing?'Online-Bestellungen sind gerade nicht möglich.':'')||'Wir nehmen gerade keine Bestellungen an.')]:[]),button,msg,info);
 }
 
 // Der Shop baut den Warenkorb bei jeder Änderung neu auf. Name, Telefon und Sonderwünsche bleiben dabei erhalten.
