@@ -21,6 +21,7 @@ const karte=new Map(menu.flatMap(c=>c.items.map(x=>[c.category+'||'+x.name,x.des
 const kurz=n=>n.replace(/\s*\((scharf|6 Stück)\)/g,'').trim(),einzeln=new Map(catalog.filter(c=>['Sashimi','Maki','Nigiri','Inside Out','Special Rolls'].includes(c.category)).map(c=>[kurz(c.name),c.id]));
 const sorten=id=>{const c=lookup.get(id),t=karte.get(c.category+'||'+c.name);
  return [...t.matchAll(/(\d+) ([^,.:]+)/g)].map(m=>{const n=kurz(m[2]).replace(/^Lachs/,'Sake').replace(/^Thunfisch/,'Maguro').replace(/^Gurken? Maki/,'Kappa Maki').replace('Kürbis Maki','Kampyo Maki').replace(/^Tuna/,'Maguro').replace('California Inside-out','California Roll');const s=einzeln.get(n);assert.ok(s,c.name+': Sorte „'+m[2]+'“ nicht in der Karte');return s})};
+const lookupKey=k=>catalog.find(c=>c.category+'||'+c.name===k).id;
 const fuellen=(code)=>execFileSync('python3',['-c',`import sys\nfrom openpyxl import load_workbook\nwb=load_workbook(sys.argv[1]);w=wb['Liste']\nkopf={str(w.cell(4,c).value).split()[0]:c for c in range(1,w.max_column+1)}\nzeile={w.cell(r,1).value:r for r in range(5,w.max_row+1)}\n${code}\nwb.save(sys.argv[2])`,LISTE,path.join(TMP,'voll.xlsx')],{encoding:'utf8'});
 // Beispiel: Jeder Artikel bekommt genau ein Allergen und einen Zusatzstoff nach seiner Nummer
 const BEISPIEL=`for i,r in zeile.items():
@@ -29,6 +30,12 @@ const BEISPIEL=`for i,r in zeile.items():
     w.cell(r,kopf[a],'x');w.cell(r,kopf[z],'x');w.cell(r,kopf['Geprüft'],'Ja')
     if a=='A': w.cell(r,kopf['Welches'],'Weizen' if n%4 else 'Gerste')
     if a=='H': w.cell(r,kopf['Welches']+1,'Mandel')
+for i in ('p067','p049','p050','p052','p053','p054'):
+    for q in ('p068','p067'):
+        for k in 'ABCDEFGHIJKLMN':
+            if w.cell(zeile[q],kopf[k]).value=='x': w.cell(zeile[i],kopf[k],'x')
+        for k in range(1,13):
+            if w.cell(zeile[q],kopf[str(k)]).value=='x': w.cell(zeile[i],kopf[str(k)],'x')
 `;
 test('leere Liste: 75 Zeilen, nichts vorausgefüllt, nichts übernommen; Bowls ohne Sauce gekennzeichnet',{skip},()=>{
  const r=werkzeug('export',LISTE);assert.equal(r.status,0,r.stderr);
@@ -62,6 +69,14 @@ test('Farbstoffe mit Kinderhinweis: Spalte, Mixbox, falsche Angaben und Notizen'
  fuellen(notiz+BEISPIEL);assert.match(lies().stderr,/Red Dragon: Notiz nennt E110, die Spalte/);
  fuellen(notiz+BEISPIEL+"w.cell(zeile['p052'],kopf['Farbstoff'],'keine')\n");assert.equal(lies().status,0);
  fuellen(notiz+BEISPIEL+"w.cell(4,kopf['Farbstoff']).value=None\n");assert.match(lies().stderr,/Notiz nennt E110/,'ältere Liste ohne Spalte');
+});
+test('Spicy Mayonnaise: Rezeptur in der Karte und Angaben bei allen fünf Gerichten',{skip},()=>{
+ assert.equal(karte.get('Extras||Spicy Mayonnaise'),'Japanische Mayonnaise mit scharfer Sriracha-Chilisauce.');assert.equal(karte.get('Extras||Japanische Mayonnaise'),'Milde japanische Mayonnaise.');
+ const mit=[...karte].filter(([k,t])=>k!=='Extras||Spicy Mayonnaise'&&/Sriracha/.test(t)).map(([k])=>lookupKey(k)).sort();assert.deepEqual(mit,['p049','p050','p052','p053','p054']);
+ for(const [k,t] of karte)assert.equal(/Spicy Mayonnaise(?! \(mit Sriracha\))|spezial Mayonnaise/.test(t),false,k);
+ werkzeug('export',LISTE);const lies=(weg)=>{fuellen(BEISPIEL+weg);return werkzeug('import',path.join(TMP,'voll.xlsx'),ZIEL)};
+ for(const id of mit){const r=lies(`w.cell(zeile['${id}'],kopf['L']).value=None\n`);assert.equal(r.status,1,id);assert.ok(r.stderr.includes(lookup.get(id).name+': enthält Spicy Mayonnaise, dort steht zusätzlich L'),r.stderr)}
+ assert.match(lies("w.cell(zeile['p067'],kopf['M']).value=None\n").stderr,/Spicy Mayonnaise: enthält Japanische Mayonnaise, dort steht zusätzlich M/);
 });
 test('Mixboxen und Saucen heißen in der Karte wie die einzelnen Sorten',()=>{assert.doesNotMatch(html,/tataki|hausgemacht/i)});
 test('im Repository steht nur, was der Inhaber geprüft hat',()=>{const d=JSON.parse(fs.readFileSync(path.join(ROOT,'shop-addon/allergene.json'),'utf8'));if(!d.stand)assert.deepEqual(d.gerichte,{})});

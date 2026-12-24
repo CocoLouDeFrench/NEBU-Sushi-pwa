@@ -27,10 +27,13 @@ HINWEISE = [
  (r'surimi|kani', 'Surimi', 'A B C D F', '1 4'), (r'garnele|ebi', 'Garnelen', 'B L', '2 3 5 8'), (r'frittiert', 'Panade/Tempura, Frittierfett', 'A C F G', ''),
  (r'omelett|tamago', 'Omelett', 'A C D F', '2 4 9'), (r'frischkäse|cream', 'Frischkäse', 'G', '2'), (r'mayonnaise', 'Mayonnaise', 'A C F J', '2 3 4 9'),
  (r'trüffel', 'Trüffelprodukt', '', '4'), (r'teriyaki', 'Teriyakisauce', 'A F K', '1 2'), (r'sesam', 'Sesam', 'K', ''), (r'sesamsauce', 'Zutaten der Sesamsauce', 'A F H', ''),
- (r'sojasauce', 'Sojasauce', 'A F', '2'), (r'scharf|pikant|mariniert', 'Marinade/Chilisauce', 'A D F K', '2 4'), (r'oshinko|rettich\b', 'Eingelegter Rettich', 'A F L', '1 2 4 5 9'),
+ (r'sojasauce', 'Sojasauce', 'A F', '2'), (r'scharf|pikant|mariniert|sriracha', 'Marinade/Chilisauce', 'A D F K', '2 4'), (r'oshinko|rettich\b', 'Eingelegter Rettich', 'A F L', '1 2 4 5 9'),
  (r'kampyo|kanpyo|japanischem kürbis', 'Kampyo', 'A F L', '2 5'), (r'eingelegten roten zwiebeln', 'Eingelegte Zwiebeln', 'L', '5'), (r'ingwer', 'Eingelegter Ingwer', 'L', '1 2 5 9'),
  (r'wasabi|meerrettich', 'Wasabi', 'J', '1'), (r'reis|maki|nigiri|gunkan|roll|dragon|hot spicy|rainbow|salmon on fire|veggie dream', 'Reisessig-Mischung', 'A L', ''),
  (r'coca-cola', 'Etikett der Flasche', '', '1 11'), (r'zero', 'Etikett der Flasche', '', '9 10')]
+# Rezeptur vom Inhaber bestätigt: Die Angaben der Zutat müssen beim Gericht mindestens auch stehen.
+# Spicy Mayonnaise = japanische Mayonnaise + Sriracha, enthalten in Hot Spicy Salmon, Hot Spicy Tuna, Red Dragon, Rainbow und Salmon on Fire.
+REZEPTUR = {'p067': 'p068', **{i: 'p067' for i in ('p049', 'p050', 'p052', 'p053', 'p054')}}
 AUSNAHME = {'p069': 'Eingelegter Rettich'}  # Wasabi: „Meerrettich“ ist kein Rettich-Pickle
 def hinweis(s):
     if s['id'] in BOXEN: return 'Ergibt sich aus: ' + ', '.join(next(x['name'] for x in SPEISEN if x['id'] == i) for i in BOXEN[s['id']]), set(), set()
@@ -162,6 +165,10 @@ def importieren(quelle, ziel):
         notiz = ' '.join(x.comment.text for x in ws[r] if x.comment); genannt = [e for e in KINDER if re.search(e[0] + r'\s*' + e[1:] + r'(?!\d)', notiz)]
         if genannt and not eintrag: fehler.append(f'{namen[i]}: Notiz nennt ' + ', '.join(genannt) + ', die Spalte „' + T_FARB + '“ ist leer. E-Nummer oder „keine“ eintragen')
         g[i] = {'a': a, 'z': z, **{k: v for k, v in (('getreide', t(r, C_GET)), ('nuesse', t(r, C_NUSS)), ('spuren', t(r, C_SPUR)), ('farbstoffe', dazu)) if v}}
+    for i, zutat in REZEPTUR.items():
+        if i in g and zutat in g:
+            fehlt = [x for f in ('a', 'z', 'farbstoffe') for x in g[zutat].get(f, []) if x not in g[i].get(f, [])]
+            if fehlt: fehler.append(f'{namen[i]}: enthält {namen[zutat]}, dort steht zusätzlich ' + ', '.join(fehlt))
     if len(gesehen) != len(namen): fehler.append('Es fehlen Zeilen: ' + ', '.join(sorted(set(namen) - gesehen)))
     if fehler: sys.exit('Nicht übernommen:\n- ' + '\n- '.join(fehler))
     for b, teile in BOXEN.items():
