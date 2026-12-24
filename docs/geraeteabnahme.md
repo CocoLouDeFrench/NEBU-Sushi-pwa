@@ -12,7 +12,7 @@ Geräte: zwei iPhones und der Laden-PC.
 | 3. Ein Testbon am Epson | Klärung mit Dot (unten) und gesonderte Druckfreigabe des Inhabers |
 
 ## Abnahmeliste für den Start mit Abholung
-Diese drei Prüfungen fehlen noch. Sie laufen auf der geschützten Testseite, Fassung vom 23.12.2026, 18:13 Uhr oder neuer. Ergebnisse aus der Fassung davor zählen nicht. Die Prüfung „Unterwegs als Fahrer“ gehört zur Lieferung und ist für den Start nicht nötig.
+Diese drei Prüfungen fehlen noch. Sie laufen auf der geschützten Testseite, aktuelle Fassung vom 24.12.2026, 16:37 Uhr (Commit `8b09972`). Ergebnisse von vor dem 23.12.2026, 18:13 Uhr zählen nicht. Die Prüfung „Unterwegs als Fahrer“ gehört zur Lieferung und ist für den Start nicht nötig.
 
 **A. Face ID (iPhone 1 und iPhone 2, je einmal)**
 1. Mit Name und PIN anmelden, dann „Einrichten“ antippen und Face ID bestätigen.

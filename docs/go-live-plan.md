@@ -30,7 +30,7 @@ Stand: 2026-12-24. **Start ausschließlich mit Selbstabholung** (Inhaber, 24.12.
 | Löschfrist (Entwurf 30 Tage) | Steuerberatung, dann Inhaber | ja, der Live-Build bricht sonst ab |
 | Datenschutztext und Hinweis zum Widerruf | rechtliche Prüfung, dann Inhaber | ja, der Live-Build bricht sonst ab |
 | Drei Geräteprüfungen (Face ID, gleichzeitige Annahme, Gerätesperre) | Inhaber | ja, siehe `docs/geraeteabnahme.md` |
-| Gemeinsame Aktualisierung der Testseite, 15 Credits | Inhaber | ja, damit die neuen Punkte auf echten Geräten laufen |
+| Gemeinsame Aktualisierung der Testseite | erledigt am 24.12.2026, 16:37 Uhr, Commit `8b09972` | nein |
 | Ein Testbon am Epson | Inhaber, gesonderte Druckfreigabe | dringend empfohlen, sonst ist der Küchenbon nie auf Papier geprüft |
 | Live-Werte und Datenbank im Live-Projekt, dann Veröffentlichung | Inhaber, ausdrückliche Freigabe | ja, letzter Schritt |
 
