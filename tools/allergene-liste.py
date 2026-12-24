@@ -13,7 +13,7 @@ from openpyxl.formatting.rule import FormulaRule
 
 ROOT = Path(__file__).resolve().parent.parent
 K = json.loads(subprocess.run(['node', str(ROOT / 'scripts/allergene-export.mjs')], capture_output=True, text=True, check=True).stdout)
-A, Z, SPEISEN = K['allergene'], K['zusatzstoffe'], K['speisen']
+A, Z, SPEISEN, KINDER = K['allergene'], K['zusatzstoffe'], K['speisen'], K['kinderhinweis']
 BOXEN = {'p056': 'p015 p017 p027 p026', 'p057': 'p027 p029 p047', 'p058': 'p026 p017 p018 p031',
          'p059': 'p052 p051 p054 p053 p016 p018 p026 p027 p012 p013 p032 p031', 'p060': 'p015 p017 p041 p032 p031',
          'p061': 'p042 p015 p026 p012 p032', 'p062': 'p048 p047 p025 p028', 'p063': 'p027 p026 p029 p037 p047',
@@ -44,7 +44,8 @@ def hinweis(s):
 
 KOPF, START = 4, 5
 C_ID, C_KAT, C_NAME, C_STAT, C_TEXT, C_HIN, C_A = 1, 2, 3, 4, 5, 6, 7
-C_GET = C_A + len(A); C_NUSS = C_GET + 1; C_Z = C_NUSS + 1; C_SPUR = C_Z + len(Z); C_OK = C_SPUR + 1; C_VON = C_OK + 1
+C_GET = C_A + len(A); C_NUSS = C_GET + 1; C_Z = C_NUSS + 1; C_SPUR = C_Z + len(Z); C_OK = C_SPUR + 1; C_VON = C_OK + 1; C_FARB = C_VON + 1
+T_FARB = 'Farbstoff mit Kinderhinweis (E-Nummer)'
 F = lambda **k: Font(name='Arial', size=k.pop('size', 10), **k)
 fill = lambda c: PatternFill('solid', start_color=c)
 GELB, HELL, GRAU, DUNKEL, GOLD = fill('FFF9D6'), fill('FFD98A'), fill('EDEDED'), fill('1A1A1A'), fill('F6C700')
@@ -55,15 +56,15 @@ def export(ziel):
     zeile = {s['id']: START + i for i, s in enumerate(SPEISEN)}; ende = START + len(SPEISEN) - 1
     ws['A1'] = 'NEBU Sushi: Allergene und Zusatzstoffe'; ws['A1'].font = F(size=16, bold=True)
     ws['A2'] = 'Gelbe Felder ausfüllen: „x“ = enthalten, leer = nicht enthalten. Orange = dort besonders genau auf der Packung nachsehen. Zeile fertig: Geprüft auf „Ja“ stellen.'; ws['A2'].font = F()
-    for a, b, t in ((C_A, C_NUSS, 'ALLERGENE'), (C_Z, C_SPUR - 1, 'ZUSATZSTOFFE'), (C_SPUR, C_VON, 'ABSCHLUSS')):
+    for a, b, t in ((C_A, C_NUSS, 'ALLERGENE'), (C_Z, C_SPUR - 1, 'ZUSATZSTOFFE'), (C_SPUR, C_FARB, 'ABSCHLUSS')):
         ws.merge_cells(start_row=3, start_column=a, end_row=3, end_column=b); c = ws.cell(3, a, t); c.font = F(bold=True, color='FFFFFF'); c.fill = DUNKEL; c.alignment = Alignment(horizontal='center')
-    kopf = {C_ID: 'Nr.', C_KAT: 'Kategorie', C_NAME: 'Gericht', C_STAT: 'Status', C_TEXT: 'Beschreibung im Shop', C_HIN: 'Suchhilfe', C_GET: 'Welches Getreide? (z. B. Weizen)', C_NUSS: 'Welche Nüsse?', C_SPUR: 'Kann Spuren enthalten von (freiwillig)', C_OK: 'Geprüft', C_VON: 'Wer und wann'}
+    kopf = {C_ID: 'Nr.', C_KAT: 'Kategorie', C_NAME: 'Gericht', C_STAT: 'Status', C_TEXT: 'Beschreibung im Shop', C_HIN: 'Suchhilfe', C_GET: 'Welches Getreide? (z. B. Weizen)', C_NUSS: 'Welche Nüsse?', C_SPUR: 'Kann Spuren enthalten von (freiwillig)', C_OK: 'Geprüft', C_VON: 'Wer und wann', C_FARB: T_FARB}
     kopf.update({C_A + i: f'{k}  {n}' for i, (k, n) in enumerate(A)}); kopf.update({C_Z + i: f'{k}  {n}' for i, (k, n) in enumerate(Z)})
     for c, t in kopf.items():
         x = ws.cell(KOPF, c, t); x.font = F(bold=True); x.fill = GOLD; x.border = RAHMEN
         hoch = C_A <= c < C_GET or C_Z <= c < C_SPUR
         x.alignment = Alignment(text_rotation=90 if hoch else 0, horizontal='center' if hoch else 'left', vertical='bottom', wrap_text=True)
-        ws.column_dimensions[L(c)].width = {C_ID: 6, C_KAT: 13, C_NAME: 27, C_STAT: 17, C_TEXT: 40, C_HIN: 40, C_GET: 18, C_NUSS: 14, C_SPUR: 20, C_OK: 10, C_VON: 18}.get(c, 5)
+        ws.column_dimensions[L(c)].width = {C_ID: 6, C_KAT: 13, C_NAME: 27, C_STAT: 17, C_TEXT: 40, C_HIN: 40, C_GET: 18, C_NUSS: 14, C_SPUR: 20, C_OK: 10, C_VON: 18, C_FARB: 20}.get(c, 5)
     ws.row_dimensions[KOPF].height = 190
     for s in SPEISEN:
         r, box = zeile[s['id']], BOXEN.get(s['id']); t, ha, hz = hinweis(s)
@@ -75,8 +76,9 @@ def export(ziel):
         if box:
             for c in [*range(C_A, C_GET), *range(C_Z, C_SPUR)]: ws.cell(r, c, oder(c))
             ws.cell(r, C_GET, f'=IF({ca}="x","siehe Sorten","")'); ws.cell(r, C_NUSS, f'=IF({ch}="x","siehe Sorten","")')
+            ws.cell(r, C_FARB, '=IF(OR(' + ','.join(f'LEFT({x},1)="E"' for x in ref(C_FARB)) + '),"siehe Sorten","")')
             ws.cell(r, C_OK, '=IF(AND(' + ','.join(f'{L(C_STAT)}{zeile[i]}="fertig"' for i in box) + '),"Ja","")')
-        for c in range(1, C_VON + 1):
+        for c in range(1, C_FARB + 1):
             x = ws.cell(r, c); x.border = RAHMEN; x.font = F(bold=c == C_NAME); mitte = C_A <= c < C_GET or C_Z <= c < C_SPUR or c in (C_OK, C_STAT)
             x.alignment = Alignment(horizontal='center' if mitte else 'left', vertical='center', wrap_text=True)
             if c >= C_A: x.fill = GRAU if box else GELB
@@ -91,7 +93,7 @@ def export(ziel):
     st = f'{L(C_STAT)}{START}:{L(C_STAT)}{ende}'
     ws.conditional_formatting.add(st, FormulaRule(formula=[f'{L(C_STAT)}{START}="fertig"'], fill=PatternFill('solid', bgColor='BFE8C5')))
     ws.conditional_formatting.add(st, FormulaRule(formula=[f'RIGHT({L(C_STAT)}{START},5)="fehlt"'], fill=PatternFill('solid', bgColor='FFB3B3')))
-    ws.freeze_panes = ws.cell(START, C_STAT); ws.auto_filter.ref = f'A{KOPF}:{L(C_VON)}{ende}'
+    ws.freeze_panes = ws.cell(START, C_STAT); ws.auto_filter.ref = f'A{KOPF}:{L(C_FARB)}{ende}'
     ws.page_setup.orientation = 'landscape'; ws.page_setup.paperSize = 8; ws.page_setup.fitToWidth = 1; ws.page_setup.fitToHeight = 0; ws.sheet_properties.pageSetUpPr.fitToPage = True; ws.print_title_rows = f'{KOPF}:{KOPF}'
 
     an.column_dimensions['A'].width = 34; an.column_dimensions['B'].width = 90
@@ -101,6 +103,7 @@ def export(ziel):
      ('1. Blatt „Liste“ öffnen', 'Nur die gelben Felder ausfüllen. „x“ heißt enthalten, leer heißt nicht enthalten.', ''),
      ('2. Packungen nehmen', 'Zutatenliste jeder verwendeten Zutat lesen, auch Saucen, Marinaden, Panade und Reisessig. Allergene sind dort hervorgehoben.', ''),
      ('3. Getreide und Nüsse benennen', 'Bei A (Gluten) und H (Schalenfrüchte) die genaue Sorte dazuschreiben, zum Beispiel Weizen oder Mandel.', ''),
+     ('Farbstoffe', 'Steht auf der Packung ' + ', '.join(KINDER[:-1]) + ' oder ' + KINDER[-1] + ', die E-Nummern in die letzte Spalte schreiben. Der Shop zeigt dann den Hinweis „Kann Aktivität und Aufmerksamkeit bei Kindern beeinträchtigen“.', ''),
      ('4. Zeile abschließen', '„Geprüft“ auf „Ja“ stellen. Erst dann übernimmt der Shop die Zeile. Auch Gerichte ohne Allergene brauchen das „Ja“.', ''),
      ('5. Datei zurückschicken', 'Ich übernehme sie in den Shop.', ''), (None, None, ''),
      ('Mit ChatGPT ausfüllen', None, 'kopf'),
@@ -114,10 +117,10 @@ def export(ziel):
      ('Beispiel (erfunden)', None, 'kopf'),
      ('Beispielrolle', 'x bei A, D und F · Welches Getreide: Weizen · x bei 2 · Geprüft: Ja · Wer und wann: Name, 27.12.2026', ''), (None, None, ''),
      ('Hinweise', None, 'kopf'),
-     ('Tataki = Tatar', '„Tataki“ in der Nebu Spezial Box und der Nigiri Box entspricht „Tatar“ bei den einzelnen Sorten (vom Inhaber bestätigt am 23.12.2026).', ''),
+     ('Tataki = Tatar', '„Tataki“ in der Nebu Spezial Box und der Nigiri Box entspricht „Tatar“ bei den einzelnen Sorten (vom Inhaber bestätigt am 23.12.2026). Im Shop steht seit Version 29 „Tatar“.', ''),
      ('Sake Bowl und Yasai Bowl', 'Die Bowl ohne Sauce ausfüllen. Die sechs Saucen haben unter „Extras“ eigene Zeilen. Der Shop zeigt zur gewählten Sauce deren Angaben.', ''),
      ('„Vegan“ im Namen', 'Miso Shiru, Goma Wakame, Vegan Roll und Vegan Boxen bitte auf Fischbrühe, Ei und Milch prüfen.', ''),
-     ('Beilagen', 'Sojasauce, Wasabi und Ingwer stehen unter „Extras“ und gehören nicht in die Zeilen der Gerichte. Der Shop weist darauf hin.', ''), (None, None, ''),
+     ('Beilagen', 'Sojasauce, Wasabi und Ingwer stehen unter „Extras“ und gehören nicht in die Zeilen der Gerichte. Der Shop zeigt ihre Angaben beim Gericht getrennt an.', ''), (None, None, ''),
      ('Grundlage', None, 'kopf'),
      ('Allergene A bis N', 'Die 14 Gruppen aus Anhang II der EU-Verordnung 1169/2011 (LMIV)', ''),
      ('Zusatzstoffe 1 bis 12', 'Übliche Angaben für Speisekarten nach § 5 LMZDV, dazu Koffein und Chinin. Die Bezeichnungen vor dem Start mit der Lebensmittelüberwachung Düsseldorf abgleichen. Bei Fertigprodukten gilt die Angabe des Lieferanten.', '')]
@@ -133,7 +136,7 @@ def export(ziel):
 def importieren(quelle, ziel):
     wb = load_workbook(quelle)
     if 'Liste' not in wb.sheetnames: sys.exit('Das Blatt „Liste“ fehlt.')
-    ws = wb['Liste']; t = lambda r, c: str(ws.cell(r, c).value or '').strip(); fehler, g, gesehen = [], {}, set()
+    ws = wb['Liste']; farbe = str(ws.cell(KOPF, C_FARB).value or '').strip() == T_FARB; t = lambda r, c: str(ws.cell(r, c).value or '').strip(); fehler, g, gesehen = [], {}, set()
     namen = {s['id']: s['name'] for s in SPEISEN}
     if [t(KOPF, C_A + i).split()[:1] for i in range(len(A))] != [[k] for k, _ in A] or [t(KOPF, C_Z + i).split()[:1] for i in range(len(Z))] != [[k] for k, _ in Z] or t(KOPF, C_OK) != 'Geprüft': sys.exit('Spalten wurden verändert.')
     for r in range(START, ws.max_row + 1):
@@ -152,7 +155,13 @@ def importieren(quelle, ziel):
         if ok != 'ja': continue
         if 'A' in a and not t(r, C_GET): fehler.append(f'{namen[i]}: Getreideart fehlt')
         if 'H' in a and not t(r, C_NUSS): fehler.append(f'{namen[i]}: Nussart fehlt')
-        g[i] = {'a': a, 'z': z, **{k: v for k, v in (('getreide', t(r, C_GET)), ('nuesse', t(r, C_NUSS)), ('spuren', t(r, C_SPUR))) if v}}
+        eintrag = t(r, C_FARB) if farbe else ''; dazu = [e for e in KINDER if re.search(e[0] + r'\s*' + e[1:] + r'(?!\d)', eintrag, re.I)]
+        rest = re.sub(r'E\s*\d+', '', eintrag, flags=re.I).strip(' ,;/')
+        if rest and rest.lower() != 'keine' or len(dazu) != len(re.findall(r'\d+', eintrag)): fehler.append(f'{namen[i]}: „{eintrag}“ bei Farbstoff mit Kinderhinweis, erlaubt sind ' + ', '.join(KINDER) + ' oder „keine“')
+        if dazu and '1' not in z: fehler.append(f'{namen[i]}: Farbstoff {dazu[0]} ohne x bei 1')
+        notiz = ' '.join(x.comment.text for x in ws[r] if x.comment); genannt = [e for e in KINDER if re.search(e[0] + r'\s*' + e[1:] + r'(?!\d)', notiz)]
+        if genannt and not eintrag: fehler.append(f'{namen[i]}: Notiz nennt ' + ', '.join(genannt) + ', die Spalte „' + T_FARB + '“ ist leer. E-Nummer oder „keine“ eintragen')
+        g[i] = {'a': a, 'z': z, **{k: v for k, v in (('getreide', t(r, C_GET)), ('nuesse', t(r, C_NUSS)), ('spuren', t(r, C_SPUR)), ('farbstoffe', dazu)) if v}}
     if len(gesehen) != len(namen): fehler.append('Es fehlen Zeilen: ' + ', '.join(sorted(set(namen) - gesehen)))
     if fehler: sys.exit('Nicht übernommen:\n- ' + '\n- '.join(fehler))
     for b, teile in BOXEN.items():
@@ -164,6 +173,8 @@ def importieren(quelle, ziel):
                 for x in re.split(r'\s*[,;/]\s*', g[i].get(f, '')):
                     if x and x.lower() not in [y.lower() for y in w]: w.append(x)
             if w: k[f] = ', '.join(w)
+        w = [e for e in KINDER if any(e in g[i].get('farbstoffe', []) for i in teile)]
+        if w: k['farbstoffe'] = w
         g[b] = k
     Path(ziel).write_text(json.dumps({'hinweis': 'Wird mit tools/allergene-liste.py aus der ausgefüllten Excel-Liste erzeugt. Nicht von Hand ändern.', 'stand': datetime.date.today().isoformat(), 'gerichte': dict(sorted(g.items()))}, ensure_ascii=False, indent=1) + '\n', encoding='utf8')
     print(f'{len(g)} von {len(namen)} übernommen → {ziel}')

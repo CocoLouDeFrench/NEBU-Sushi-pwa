@@ -20,7 +20,7 @@ const menu=vm.runInNewContext(html.slice(i,e).replace('const menu','var menu')+'
 const karte=new Map(menu.flatMap(c=>c.items.map(x=>[c.category+'||'+x.name,x.description])));
 const kurz=n=>n.replace(/\s*\((scharf|6 Stück)\)/g,'').trim(),einzeln=new Map(catalog.filter(c=>['Sashimi','Maki','Nigiri','Inside Out','Special Rolls'].includes(c.category)).map(c=>[kurz(c.name),c.id]));
 const sorten=id=>{const c=lookup.get(id),t=karte.get(c.category+'||'+c.name);
- return [...t.matchAll(/(\d+) ([^,.:]+)/g)].map(m=>{const n=m[2].trim().replace(/^Lachs/,'Sake').replace(/^Thunfisch/,'Maguro').replace(/^Gurken? Maki/,'Kappa Maki').replace('Kürbis Maki','Kampyo Maki').replace(/^Tuna/,'Maguro').replace('California Inside-out','California Roll').replace('Maguro Tataki Gunkan','Tekka Tatar Gunkan').replace('Tataki','Tatar');const s=einzeln.get(n);assert.ok(s,c.name+': Sorte „'+m[2]+'“ nicht in der Karte');return s})};
+ return [...t.matchAll(/(\d+) ([^,.:]+)/g)].map(m=>{const n=kurz(m[2]).replace(/^Lachs/,'Sake').replace(/^Thunfisch/,'Maguro').replace(/^Gurken? Maki/,'Kappa Maki').replace('Kürbis Maki','Kampyo Maki').replace(/^Tuna/,'Maguro').replace('California Inside-out','California Roll');const s=einzeln.get(n);assert.ok(s,c.name+': Sorte „'+m[2]+'“ nicht in der Karte');return s})};
 const fuellen=(code)=>execFileSync('python3',['-c',`import sys\nfrom openpyxl import load_workbook\nwb=load_workbook(sys.argv[1]);w=wb['Liste']\nkopf={str(w.cell(4,c).value).split()[0]:c for c in range(1,w.max_column+1)}\nzeile={w.cell(r,1).value:r for r in range(5,w.max_row+1)}\n${code}\nwb.save(sys.argv[2])`,LISTE,path.join(TMP,'voll.xlsx')],{encoding:'utf8'});
 // Beispiel: Jeder Artikel bekommt genau ein Allergen und einen Zusatzstoff nach seiner Nummer
 const BEISPIEL=`for i,r in zeile.items():
@@ -52,4 +52,16 @@ test('nur „Geprüft: Ja“ zählt: eine offene Sorte hält ihre Mixboxen offen
  fs.rmSync(ZIEL);fuellen(BEISPIEL+"w.cell(zeile['p014'],kopf['Welches']).value=None\n");
  const r=werkzeug('import',path.join(TMP,'voll.xlsx'),ZIEL);assert.equal(r.status,1);assert.match(r.stderr,/Sake Avocado Maki: Getreideart fehlt/);assert.equal(fs.existsSync(ZIEL),false);
 });
+test('Farbstoffe mit Kinderhinweis: Spalte, Mixbox, falsche Angaben und Notizen',{skip},()=>{
+ const rot="w.cell(zeile['p052'],kopf['1'],'x');w.cell(zeile['p052'],kopf['Farbstoff'],'E129, E 110')\n",lies=()=>werkzeug('import',path.join(TMP,'voll.xlsx'),ZIEL);
+ werkzeug('export',LISTE);fuellen(BEISPIEL+rot);assert.equal(lies().status,0);const g=ladeAllergene(ZIEL).gerichte;
+ assert.deepEqual(g.p052.farbstoffe,['E110','E129']);assert.deepEqual(g.p059.farbstoffe,['E110','E129']);assert.equal(g.p060.farbstoffe,undefined);
+ fuellen(BEISPIEL+"w.cell(zeile['p052'],kopf['Farbstoff'],'E133')\n");assert.match(lies().stderr,/Red Dragon: „E133“/);
+ fuellen(BEISPIEL+"w.cell(zeile['p052'],kopf['1']).value=None;w.cell(zeile['p052'],kopf['Farbstoff'],'E110')\n");assert.match(lies().stderr,/Red Dragon: Farbstoff E110 ohne x bei 1/);
+ const notiz="from openpyxl.comments import Comment\nw.cell(zeile['p052'],3).comment=Comment('Beispiel: E110 laut Lieferant, E1101 nicht','T')\n";
+ fuellen(notiz+BEISPIEL);assert.match(lies().stderr,/Red Dragon: Notiz nennt E110, die Spalte/);
+ fuellen(notiz+BEISPIEL+"w.cell(zeile['p052'],kopf['Farbstoff'],'keine')\n");assert.equal(lies().status,0);
+ fuellen(notiz+BEISPIEL+"w.cell(4,kopf['Farbstoff']).value=None\n");assert.match(lies().stderr,/Notiz nennt E110/,'ältere Liste ohne Spalte');
+});
+test('Mixboxen und Saucen heißen in der Karte wie die einzelnen Sorten',()=>{assert.doesNotMatch(html,/tataki|hausgemacht/i)});
 test('im Repository steht nur, was der Inhaber geprüft hat',()=>{const d=JSON.parse(fs.readFileSync(path.join(ROOT,'shop-addon/allergene.json'),'utf8'));if(!d.stand)assert.deepEqual(d.gerichte,{})});

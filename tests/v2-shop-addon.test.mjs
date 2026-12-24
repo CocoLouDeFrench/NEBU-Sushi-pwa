@@ -3,8 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
+import vm from 'node:vm';
 import {ladeBetreiber} from '../scripts/rechtstexte.mjs';
-import {ladeAllergene,allergeneScript,allergeneSeite} from '../scripts/allergene.mjs';
+import {ladeAllergene,allergeneScript,allergeneSeite,BEILAGEN} from '../scripts/allergene.mjs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 let JSDOM;try{({JSDOM}=await import('jsdom'))}catch{}
@@ -143,6 +144,18 @@ test('allergens: unchecked dishes never look allergen-free, checked data is show
  const s=allergeneSeite(ladeBetreiber(null,{}),d);assert.match(s,/73 von 75/);
  for(const b of ['Sake Bowl','Yasai Bowl'])assert.match(s,new RegExp(b+'</strong><br>[^\\n]*Angaben ohne Sauce[^\\n]*Sesamsauce, Spicy Mayonnaise, Wasabi Citrus, Teriyaki Sauce, Japanische Mayonnaise, Sojasauce'));
  assert.equal(s.split('Angaben ohne Sauce').length,3,'Grill Salmon Bowl nicht');assert.match(s,/Kappa Maki<\/strong><br>Angaben folgen/);
+});
+
+test('Beilagen und Farbstoffhinweis: getrennt vom Gericht, nur wo die Karte Beilagen nennt',{skip},async()=>{
+ const t=await boot({config:{orderingMode:'whatsapp'}}),datei=path.join(os.tmpdir(),'nebu-beilagen-'+process.pid+'.json'),lade=g=>{fs.writeFileSync(datei,JSON.stringify({gerichte:g}));try{return ladeAllergene(datei)}finally{fs.unlinkSync(datei)}};
+ const h=fs.readFileSync(path.join(ROOT,'index.html'),'utf8'),i=h.indexOf('const menu = ['),mit=vm.runInNewContext(h.slice(i,h.indexOf('\n];',i)+3).replace('const menu','var menu')+';menu').filter(c=>/Wasabi, Ingwer, Sojasauce/.test(c.note||'')).map(c=>c.category);assert.deepEqual(BEILAGEN.kategorien,[...mit]);
+ for(const f of [['E133'],[]])assert.throws(()=>lade({p069:{a:['J'],z:['1'],farbstoffe:f}}),/Farbstoffhinweis/);assert.throws(()=>lade({p069:{a:['J'],z:[],farbstoffe:['E102']}}),/Farbstoffhinweis/);
+ const d=lade({p012:{a:['D'],z:[]},p069:{a:['J'],z:['1'],farbstoffe:['E102']}}),s=t.d.createElement('script');s.textContent=allergeneScript(d);t.d.body.append(s);
+ const auf=(c,n)=>{t.w.closeProductModal();t.w.openProductModal(c,n);return [t.d.querySelector('#nebuAllergene').textContent,t.d.querySelector('#nebuAllergeneBeilagen')?.textContent]};
+ const [gericht,bei]=auf('Sashimi','Sake Sashimi (6 Stück)');assert.equal(gericht,'Allergene: FischZusatzstoffe: keine kennzeichnungspflichtigen');
+ assert.match(bei,/^Separat dabei: Wasabi, Ingwer und Sojasauce\. Nicht in den Angaben oben enthalten\.Ingwer, Sojasauce: Angaben.*folgen/);assert.match(bei,/Allergene Wasabi: SenfZusatzstoffe Wasabi: mit FarbstoffFarbstoffhinweis Wasabi: E102: Kann Aktivität und Aufmerksamkeit bei Kindern beeinträchtigen$/);
+ assert.ok(auf('Mix Box','Nigiri Box')[1]);assert.equal(auf('Maki','Sake Maki')[1],undefined);assert.match(auf('Extras','Wasabi')[0],/Farbstoffhinweis: E102: Kann Aktivität/);
+ const seite=allergeneSeite(ladeBetreiber(null,{}),d);assert.equal(seite.split('liegen separat bei').length,5);assert.match(seite,/Farbstoffhinweis: E102: Kann Aktivität/);
 });
 
 test('Bowl im Produktfenster: Allergene der gewählten Sauce stehen getrennt, offene Angaben bleiben offen',{skip},async()=>{
