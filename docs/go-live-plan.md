@@ -16,6 +16,26 @@ Stand: 2026-12-24. **Start ausschließlich mit Selbstabholung** (Inhaber, 24.12.
 - **Verwaltung:** Öffnungsstatus, Zubereitungszeit und Ausverkauft bleiben im bisherigen Shop-Admin; NEBU übernimmt sie automatisch. Öffnungszeiten live: 16:00–20:50 Uhr (Status „Automatisch“).
 - **Umstellung:** Bestehendes Live-Projekt wird erweitert, Online-Bestellung startet **aus**.
 
+## Sauce bei Sake Bowl und Yasai Bowl (24.12.2026)
+- Zu jeder Bowl gehört genau eine Sauce, im Preis enthalten: Sesam, Spicy Mayo, Wasabi Citrus, Teriyaki, japanische Mayonnaise oder Sojasauce. Keine Vorauswahl. Jede Sauce ist eine eigene Zeile im Warenkorb. Grill Salmon Bowl bleibt unverändert.
+- Der Server verlangt die Auswahl, prüft sie gegen den Katalog (`saucen`) und lehnt ausverkaufte Saucen ab. Die Saucen sind die Artikel aus „Extras“: Ausverkauft dort gilt auch für die Bowl.
+- Warenkorb, WhatsApp, Bestellstatus, NEBU Control und Küchenbon nennen die Sauce beim Gericht.
+- Allergene: Die Bowl wird **ohne Sauce** ausgefüllt. Der Shop zeigt die Angaben der gewählten Sauce getrennt.
+- Was in NEBU Control ausverkauft ist, zeigt der Shop jetzt schon in der Karte und nicht erst beim Absenden.
+
+## Offene Freigaben für den Start mit Abholung
+| Punkt | Wer | Sperrt den Start |
+|---|---|---|
+| Allergene und Zusatzstoffe, 75 Artikel mit „Geprüft: Ja“ | Inhaber | ja, der Live-Build bricht sonst ab |
+| Löschfrist (Entwurf 30 Tage) | Steuerberatung, dann Inhaber | ja, der Live-Build bricht sonst ab |
+| Datenschutztext und Hinweis zum Widerruf | rechtliche Prüfung, dann Inhaber | ja, der Live-Build bricht sonst ab |
+| Drei Geräteprüfungen (Face ID, gleichzeitige Annahme, Gerätesperre) | Inhaber | ja, siehe `docs/geraeteabnahme.md` |
+| Gemeinsame Aktualisierung der Testseite, 15 Credits | Inhaber | ja, damit die neuen Punkte auf echten Geräten laufen |
+| Ein Testbon am Epson | Inhaber, gesonderte Druckfreigabe | dringend empfohlen, sonst ist der Küchenbon nie auf Papier geprüft |
+| Live-Werte und Datenbank im Live-Projekt, dann Veröffentlichung | Inhaber, ausdrückliche Freigabe | ja, letzter Schritt |
+
+Nicht nötig für den Start: Liefergebiet, Fahrzeiten, Fahrerprüfung, Druckautomatik.
+
 ## Ebenfalls fertig (seit den Entscheidungen)
 - Shop-Erweiterung `shop-addon/nebu-online.js`: ersetzt im Warenkorb den WhatsApp-Teil durch das Online-Formular (Abholung/Lieferung, „Zahlungspflichtig bestellen“), nur wenn der Schalter auf Online steht; bei Serverausfall bleibt WhatsApp. Schaltet das Team während einer Bestellung zurück, wechselt der Shop ohne Neuladen auf WhatsApp, Warenkorb und Eingaben bleiben.
 - Bestellstatus-Seite `/bestellung.html` (aktualisiert sich automatisch, keine Kontaktdaten).
@@ -37,7 +57,7 @@ Stand: 2026-12-24. **Start ausschließlich mit Selbstabholung** (Inhaber, 24.12.
    - Offen für die rechtliche Prüfung: Laut Anlage I Nr. 4 dürfen keine besonderen Kategorien personenbezogener Daten eingegeben werden. Allergien im Feld „Sonderwünsche“ können Gesundheitsdaten sein. Deshalb steht am Feld seit 23.12.2026 der vom Inhaber freigegebene Hinweis, Allergien vor der Bestellung telefonisch zu klären und dort keine Gesundheitsdaten einzugeben.
 4. **Adressprüfung für Lieferung** (erst mit der Lieferung nötig): nutzt die öffentlichen Dienste OpenStreetMap-Nominatim und OSRM-Demo-Server. Für geringe Mengen geeignet, aber ohne Verfügbarkeitszusage. Kennt der Kartendienst die Hausnummer nicht, wird keine Lieferung angenommen (seit 23.12.2026; vorher wurde die Strecke bis zu einem beliebigen Punkt der Straße gerechnet). Der Kunde kann abholen oder anrufen. Ein eigener Adressbestand mit Fahrzeiten ist in Arbeit. Alternative später: eigener Kartendienst-Schlüssel.
 5. **Zeitaufschlag für Fahrten** (erst mit der Lieferung nötig) in NEBU Control → 👥 → „Lieferung: Zeitaufschlag“ einstellen. Voreinstellung im Betrieb: 0 Minuten. In der privaten Vorschau gelten 3 Minuten hin und 3 zurück.
-6. **Allergene und Zusatzstoffe:** Leere Liste mit `python3 tools/allergene-liste.py export LISTE.xlsx` erzeugen, ausgefüllt mit `import LISTE.xlsx` übernehmen. Ungeprüfte Gerichte zeigen „Angaben folgen“, und der Live-Build bleibt gesperrt, bis alle 75 Artikel geprüft sind. Bezeichnungen der Zusatzstoffe vorher mit der Lebensmittelüberwachung abgleichen.
+6. **Allergene und Zusatzstoffe:** Leere Liste mit `python3 tools/allergene-liste.py export LISTE.xlsx` erzeugen, ausgefüllt mit `import LISTE.xlsx` übernehmen. Sake Bowl und Yasai Bowl ohne Sauce ausfüllen, die Saucen haben eigene Zeilen unter „Extras“. Die neun Mixboxen rechnet die Liste aus ihren Sorten (Test: `tests/allergene-liste.test.mjs`). Ungeprüfte Gerichte zeigen „Angaben folgen“, und der Live-Build bleibt gesperrt, bis alle 75 Artikel geprüft sind. Bezeichnungen der Zusatzstoffe vorher mit der Lebensmittelüberwachung abgleichen.
 7. Live-Werte in Netlify eintragen, Datenbank im Live-Projekt aktivieren (Anleitung unten).
 
 ## Live-Konfiguration (getrennt von Test)

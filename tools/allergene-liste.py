@@ -39,7 +39,8 @@ def hinweis(s):
         if re.search(muster, t) and AUSNAHME.get(s['id']) != packung:
             if packung not in namen: namen.append(packung)
             a |= set(al.split()); z |= set(zu.split())
-    return ('Packung prüfen: ' + ', '.join(namen)) if namen else 'Zutaten prüfen', a, z
+    ohne = 'Bowl OHNE Sauce ausfüllen. ' if s['sauce'] else ''
+    return ohne + (('Packung prüfen: ' + ', '.join(namen)) if namen else 'Zutaten prüfen'), a, z
 
 KOPF, START = 4, 5
 C_ID, C_KAT, C_NAME, C_STAT, C_TEXT, C_HIN, C_A = 1, 2, 3, 4, 5, 6, 7
@@ -114,6 +115,7 @@ def export(ziel):
      ('Beispielrolle', 'x bei A, D und F · Welches Getreide: Weizen · x bei 2 · Geprüft: Ja · Wer und wann: Name, 27.12.2026', ''), (None, None, ''),
      ('Hinweise', None, 'kopf'),
      ('Tataki = Tatar', '„Tataki“ in der Nebu Spezial Box und der Nigiri Box entspricht „Tatar“ bei den einzelnen Sorten (vom Inhaber bestätigt am 23.12.2026).', ''),
+     ('Sake Bowl und Yasai Bowl', 'Die Bowl ohne Sauce ausfüllen. Die sechs Saucen haben unter „Extras“ eigene Zeilen. Der Shop zeigt zur gewählten Sauce deren Angaben.', ''),
      ('„Vegan“ im Namen', 'Miso Shiru, Goma Wakame, Vegan Roll und Vegan Boxen bitte auf Fischbrühe, Ei und Milch prüfen.', ''),
      ('Beilagen', 'Sojasauce, Wasabi und Ingwer stehen unter „Extras“ und gehören nicht in die Zeilen der Gerichte. Der Shop weist darauf hin.', ''), (None, None, ''),
      ('Grundlage', None, 'kopf'),

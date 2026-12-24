@@ -89,6 +89,36 @@ test('legal pages: linked from shop and status page, gaps are marked, live build
  if(offen)assert.throws(()=>build('live',{NEBU_ENTWURF:''}),/Live-Build gestoppt/);else assert.doesNotThrow(()=>build('live',{NEBU_ENTWURF:''}));
 });
 
+const bowl=(t,name)=>[...t.d.querySelectorAll('.product-card')].find(c=>c.querySelector('.product-name').textContent.trim()===name).querySelector('.add-button');
+const waehle=(t,name,sauce)=>{bowl(t,name).click();const r=[...t.d.querySelectorAll('#sauceChoice input')].find(i=>i.value===sauce);r.checked=true;r.dispatchEvent(new t.w.Event('change',{bubbles:true}));t.d.querySelector('.modal-add').click()};
+test('Bowl: Sauce ist Pflicht und nie vorausgewählt; Varianten bleiben getrennt, online und per WhatsApp',{skip},async()=>{
+ const config={orderingMode:'online',accepting:true,prepTime:'ca. 35 Minuten',disabled:['p070'],delivery:false},t=await boot({config,createResponse:[201,{order:{id:'N1'},token:'t'}]});
+ bowl(t,'Sake Bowl').click();const radios=[...t.d.querySelectorAll('#sauceChoice input')];
+ assert.deepEqual(radios.map(r=>r.value),['Sesamsauce','Spicy Mayonnaise','Wasabi Citrus','Teriyaki Sauce','Japanische Mayonnaise','Sojasauce']);
+ assert.equal(radios.some(r=>r.checked),false,'keine Vorauswahl');assert.deepEqual(radios.filter(r=>r.disabled).map(r=>r.value),['Wasabi Citrus'],'ausverkauft laut NEBU Control');
+ t.d.querySelector('.modal-add').click();assert.match(t.d.querySelector('#sauceHint').textContent,/wähle zuerst eine Sauce/);assert.equal(t.w.getCartQuantity(),0);
+ radios[0].checked=true;radios[0].dispatchEvent(new t.w.Event('change',{bubbles:true}));assert.equal(t.d.querySelector('#sauceHint').textContent,'','Hinweis verschwindet nach der Auswahl');
+ assert.ok(t.d.querySelector('#productModalOverlay').classList.contains('open'));t.w.closeProductModal();
+ waehle(t,'Sake Bowl','Sesamsauce');waehle(t,'Sake Bowl','Sesamsauce');waehle(t,'Sake Bowl','Sojasauce');waehle(t,'Yasai Bowl','Teriyaki Sauce');
+ bowl(t,'Sake Bowl').click();assert.equal(t.d.querySelector('#sauceChoice input:checked'),null,'auch beim nächsten Mal keine Vorauswahl');t.w.closeProductModal();
+ bowl(t,'Grill Salmon Bowl (scharf)').click();assert.equal(t.d.querySelector('#productModalOverlay').classList.contains('open'),false,'Grill Salmon Bowl geht wie bisher direkt in den Warenkorb');
+ t.w.openCart();assert.deepEqual([...t.d.querySelectorAll('.cart-row-name')].map(n=>n.textContent.replace(/\s+/g,' ').trim()),['2× Sake Bowl · Sauce: Sesamsauce','1× Sake Bowl · Sauce: Sojasauce','1× Yasai Bowl · Sauce: Teriyaki Sauce','1× Grill Salmon Bowl (scharf)']);
+ t.w.changeQuantity('Bowls||Sake Bowl||Sojasauce',1);assert.equal(t.w.eval('cart')['Bowls||Sake Bowl||Sesamsauce'].quantity,2);
+ t.d.getElementById('customerName').value='Anna';t.d.getElementById('customerPhone').value='0211 1234567';
+ t.d.querySelector('#nebuSubmit').click();await new Promise(r=>setTimeout(r,50));
+ assert.deepEqual(t.calls.find(c=>c.body?.action==='create').body.cart,[{id:'p008',qty:2,sauce:'p065'},{id:'p008',qty:2,sauce:'p072'},{id:'p009',qty:1,sauce:'p071'},{id:'p010',qty:1}]);
+ const w=await boot({config:{orderingMode:'whatsapp'}});waehle(w,'Yasai Bowl','Wasabi Citrus');waehle(w,'Yasai Bowl','Japanische Mayonnaise');w.w.openCart();
+ w.d.getElementById('customerName').value='Anna';w.d.getElementById('customerPhone').value='0211 1234567';w.d.getElementById('pickupMode').value='later';w.d.getElementById('pickupTimeLater').value='2027-01-05T18:00';w.w.sendWhatsAppOrder();
+ const text=decodeURIComponent(w.calls.find(c=>c.url.startsWith('OPEN')).url);assert.match(text,/1× Yasai Bowl · Sauce: Wasabi Citrus – 12,00/);assert.match(text,/1× Yasai Bowl · Sauce: Japanische Mayonnaise – 12,00/);
+});
+test('Ausverkauft in NEBU Control: Karte und Saucen zeigen es sofort, auch nach dem Nachladen der Shop-Liste',{skip},async()=>{
+ const config={orderingMode:'online',accepting:true,disabled:['p001','p065']},t=await boot({config}),da=n=>t.w.eval(`findProduct(${JSON.stringify(n[0])},${JSON.stringify(n[1])}).available`);
+ const miso=['Vorspeisen','Miso Shiru (vegan)'],sesam=['Extras','Sesamsauce'];assert.deepEqual([da(miso),da(sesam)],[false,false]);
+ t.w.applyMenuState({statusMode:'open',soldOut:[]});assert.deepEqual([da(miso),da(sesam)],[false,false]);
+ bowl(t,'Yasai Bowl').click();const r=t.d.querySelector('#sauceChoice input[value="Sesamsauce"]');assert.equal(r.disabled,true);assert.match(r.parentElement.textContent,/ausverkauft/);t.w.closeProductModal();
+ config.disabled=['p065'];t.w.openCart();await new Promise(r=>setTimeout(r,60));assert.deepEqual([da(miso),da(sesam)],[true,false]);
+});
+
 test('Start nur mit Selbstabholung: Shop, Datenschutz und Live-Build nennen keine Lieferung',{skip},async()=>{
  const t=await boot({config:{orderingMode:'online',accepting:true,prepTime:'ca. 35 Minuten',disabled:[],pickup:true,delivery:false}});addFirst(t);
  const text=t.d.querySelector('#cartContent').textContent+t.d.querySelector('.hero').textContent;
@@ -110,7 +140,20 @@ test('allergens: unchecked dishes never look allergen-free, checked data is show
  assert.equal(text('Maki','Sake Maki'),'Allergene: Glutenhaltiges Getreide (Weizen), FischZusatzstoffe: mit FarbstoffKann Spuren enthalten von: Sesam');
  assert.match(text('Sashimi','Sake Sashimi (6 Stück)'),/^Allergene: keine kennzeichnungspflichtigen/);
  assert.match(text('Maki','Kappa Maki'),/folgen.*vor der Bestellung nach/);assert.equal(text('Extras','Stäbchen'),'');
- const s=allergeneSeite(ladeBetreiber(null,{}),d);assert.match(s,/73 von 75/);assert.match(s,/Kappa Maki<\/strong><br>Angaben folgen/);
+ const s=allergeneSeite(ladeBetreiber(null,{}),d);assert.match(s,/73 von 75/);
+ for(const b of ['Sake Bowl','Yasai Bowl'])assert.match(s,new RegExp(b+'</strong><br>[^\\n]*Angaben ohne Sauce[^\\n]*Sesamsauce, Spicy Mayonnaise, Wasabi Citrus, Teriyaki Sauce, Japanische Mayonnaise, Sojasauce'));
+ assert.equal(s.split('Angaben ohne Sauce').length,3,'Grill Salmon Bowl nicht');assert.match(s,/Kappa Maki<\/strong><br>Angaben folgen/);
+});
+
+test('Bowl im Produktfenster: Allergene der gewählten Sauce stehen getrennt, offene Angaben bleiben offen',{skip},async()=>{
+ const t=await boot({config:{orderingMode:'whatsapp'}}),datei=path.join(os.tmpdir(),'nebu-sauce-'+process.pid+'.json');
+ fs.writeFileSync(datei,JSON.stringify({gerichte:{p008:{a:['D'],z:[]},p065:{a:['A','K'],z:['2'],getreide:'Weizen'}}}));const s=t.d.createElement('script');s.textContent=allergeneScript(ladeAllergene(datei));fs.unlinkSync(datei);t.d.body.append(s);
+ bowl(t,'Sake Bowl').click();const oben=()=>t.d.querySelector('#nebuAllergene').textContent,sauce=()=>t.d.querySelector('#nebuAllergeneSauce').textContent;
+ const wahl=n=>{const r=[...t.d.querySelectorAll('#sauceChoice input')].find(i=>i.value===n);r.checked=true;r.dispatchEvent(new t.w.Event('change',{bubbles:true}))};
+ assert.match(oben(),/^Angaben für die Bowl ohne Sauce:Allergene: Fisch/);assert.match(sauce(),/nach der Auswahl/);
+ wahl('Sesamsauce');assert.match(sauce(),/^Allergene Sesamsauce: Glutenhaltiges Getreide \(Weizen\), SesamZusatzstoffe Sesamsauce: mit Konservierungsstoff/);assert.match(oben(),/Allergene: Fisch/);assert.doesNotMatch(oben(),/Sesam/);
+ wahl('Sojasauce');assert.match(sauce(),/^Sojasauce: Angaben zu Allergenen.*folgen/);
+ t.w.closeProductModal();t.w.openProductModal('Bowls','Grill Salmon Bowl (scharf)');assert.equal(t.d.querySelector('#nebuAllergeneSauce'),null);assert.doesNotMatch(oben(),/ohne Sauce/);
 });
 
 test('live build: NEBU Control shows no test wording, status page links the shop WhatsApp number',{skip},()=>{
@@ -222,6 +265,6 @@ test('shop menu (index.html) matches the server catalog: names, categories, pric
  const {catalog}=await import('../netlify/functions/nebu-catalog.mjs');
  const byKey=new Map(catalog.map(p=>[p.category+'||'+p.name,p]));
  let n=0;
- for(const g of menu)for(const it of g.items){n++;const p=byKey.get(g.category+'||'+it.name);assert.ok(p,'Im Server-Katalog fehlt: '+g.category+' / '+it.name);assert.equal(p.cents,Math.round(it.price*100),'Preis weicht ab: '+it.name)}
+ for(const g of menu)for(const it of g.items){n++;const p=byKey.get(g.category+'||'+it.name);assert.ok(p,'Im Server-Katalog fehlt: '+g.category+' / '+it.name);assert.equal(p.cents,Math.round(it.price*100),'Preis weicht ab: '+it.name);assert.deepEqual(it.saucen,p.saucen?.map(s=>catalog.find(c=>c.id===s).name),'Saucen: '+it.name)}
  assert.equal(n,catalog.length,'Anzahl Artikel Shop = Katalog');
 });

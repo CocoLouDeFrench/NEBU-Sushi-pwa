@@ -166,6 +166,29 @@ test('Pfand: eigene Zeile, im Endbetrag, nicht im Mindestbestellwert, nicht vom 
  const q=await request(shop,{body:{action:'quote',address:wege.address,cart:[{id:'p075',qty:4}]},ip:freshIp()});assert.deepEqual([q.pfand,q.total],[0.6,18.3]);
 });
 
+test('Bowl mit Sauce: genau eine Pflichtauswahl, Varianten getrennt, ausverkaufte Sauce abgelehnt, überall sichtbar',async()=>{
+ const t=await staff(),mit=cart=>request(shop,{body:order({cart}),ip:freshIp()});
+ for(const id of ['p008','p009']){const r=await mit([{id,qty:1}]);assert.equal(r.status,422);assert.equal(r.code,'SAUCE_FEHLT');assert.match(r.error,/genau eine Sauce/)}
+ for(const sauce of ['','p066','p017','Sesamsauce',null,['p065'],['p065','p067'],{}])assert.equal((await mit([{id:'p008',qty:1,sauce}])).status,422,JSON.stringify(sauce));
+ for(const id of ['p010',ITEM])assert.equal((await mit([{id,qty:1,sauce:'p065'}])).status,422,'keine Sauce bei '+id);
+ assert.equal((await mit([{id:'p008',qty:1,sauce:'p065'},{id:'p008',qty:2,sauce:'p065'}])).status,422,'gleiche Variante nur einmal');
+ assert.equal((await mit([{id:'p010',qty:1}])).status,201,'Grill Salmon Bowl unverändert');
+ const saucen=['p065','p067','p070','p071','p068','p072'];
+ const alle=await place({cart:['p008','p009'].flatMap(id=>saucen.map(sauce=>({id,qty:1,sauce})))});assert.equal(alle.order.items.length,12);assert.equal(alle.order.total,6*15+6*12,'Sauce kostet nichts extra');
+ const r=await place({cart:[{id:'p008',qty:2,sauce:'p065'},{id:'p008',qty:1,sauce:'p068'},{id:'p065',qty:1}]});
+ assert.deepEqual(r.order.items.map(i=>[i.qty,i.name,i.price]),[[2,'Sake Bowl · Sauce: Sesamsauce',15],[1,'Sake Bowl · Sauce: Japanische Mayonnaise',15],[1,'Sesamsauce',.7]]);
+ const o=(await get(t)).find(x=>x.id===r.order.id);assert.equal(o.items[1].name,'Sake Bowl · Sauce: Japanische Mayonnaise');
+ const bon=renderTicket(ticketFor(o)).toString('latin1');
+ for(const x of ['2x  Sake Bowl','Sauce: Sesamsauce','1x  Sake Bowl','Sauce: Japanische Mayonnaise'])assert.ok(bon.includes(x),x);
+ // Ausverkauft über NEBU Control oder den Shop-Admin: gilt für die Sauce als Extra und in der Bowl
+ await request(staffApi,{token:t,body:{action:'inventory-update',disabled:['p065']}});
+ const weg=await mit([{id:'p008',qty:1,sauce:'p065'}]);assert.equal(weg.status,409);assert.match(weg.error,/Sauce „Sesamsauce“ ist inzwischen ausverkauft.*„Sake Bowl“/);
+ assert.equal((await mit([{id:'p008',qty:1,sauce:'p067'}])).status,201);
+ shopAdmin.state={statusMode:'open',soldOut:['Extras||Spicy Mayonnaise']};
+ assert.equal((await mit([{id:'p009',qty:1,sauce:'p067'}])).status,409);shopAdmin.state={statusMode:'open',soldOut:[]};
+ await request(staffApi,{token:t,body:{action:'inventory-update',disabled:['p009']}});assert.match((await mit([{id:'p009',qty:1,sauce:'p067'}])).error,/^„Yasai Bowl“ ist inzwischen ausverkauft/);
+});
+
 test('sold-out items: staff sets, public reads, order with sold-out item refused',async()=>{
  const t=await staff();
  assert.equal((await request(staffApi,{token:t,body:{action:'inventory-update',disabled:[ITEM]}})).status,200);

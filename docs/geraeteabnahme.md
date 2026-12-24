@@ -1,6 +1,6 @@
 # Geräteabnahme NEBU Bestellsystem
 
-Stand: 2026-12-23. Ersetzt den Abschnitt „Testbetrieb“ der älteren `go-live-checklist.md`. Handdruck ist Standard, die Druckautomatik bleibt aus.
+Stand: 2026-12-24. Ersetzt den Abschnitt „Testbetrieb“ der älteren `go-live-checklist.md`. Handdruck ist Standard, die Druckautomatik bleibt aus.
 Der Inhaber trägt die Ergebnisse in ein privates Protokoll ein. Nichts gilt als bestanden, bevor es am echten Gerät geprüft ist.
 
 Geräte: zwei iPhones und der Laden-PC.
@@ -10,6 +10,30 @@ Geräte: zwei iPhones und der Laden-PC.
 | 1. Private Vorschau | keine |
 | 2. Testseite | Zugangsschutz aktiv, keine Zusatzkosten, Freigabe des Inhabers |
 | 3. Ein Testbon am Epson | Klärung mit Dot (unten) und gesonderte Druckfreigabe des Inhabers |
+
+## Abnahmeliste für den Start mit Abholung
+Diese drei Prüfungen fehlen noch. Sie laufen auf der geschützten Testseite, Fassung vom 23.12.2026, 18:13 Uhr oder neuer. Ergebnisse aus der Fassung davor zählen nicht. Die Prüfung „Unterwegs als Fahrer“ gehört zur Lieferung und ist für den Start nicht nötig.
+
+**A. Face ID (iPhone 1 und iPhone 2, je einmal)**
+1. Mit Name und PIN anmelden, dann „Einrichten“ antippen und Face ID bestätigen.
+2. „Abmelden“, danach „Mit Face ID anmelden“.
+3. Richtig, wenn der eigene Name ohne PIN-Eingabe erscheint.
+4. Gegenprobe: noch einmal abmelden und mit der PIN anmelden. Der zweite Weg muss weiter funktionieren.
+
+**B. Zwei Geräte nehmen gleichzeitig an (iPhone 1 und iPhone 2)**
+1. Über die Bestellseite eine Testbestellung mit Selbstabholung aufgeben.
+2. Dieselbe Bestellung auf beiden iPhones öffnen, verschiedene Abholzeiten einstellen (zum Beispiel 20 und 40 Minuten) und möglichst im selben Moment annehmen.
+3. Richtig, wenn genau ein iPhone annimmt. Das andere zeigt einen Hinweis.
+4. Danach zeigen beide iPhones, der Laden-PC und die Kundenseite dieselbe Uhrzeit. Es gibt nur eine Bestellung und eine Nummer.
+
+**C. Verlorenes Gerät sperren (Laden-PC und iPhone 2)**
+1. iPhone 2 ist angemeldet und zeigt eine offene Bestellung.
+2. Am Laden-PC als Inhaber unter 👥, „Angemeldete Geräte“ iPhone 2 abmelden. Zusätzlich dort bei „Anmelden mit Face ID“ den Eintrag von iPhone 2 entfernen.
+3. Auf iPhone 2 versuchen, die Bestellung anzunehmen.
+4. Richtig, wenn iPhone 2 sofort zur Anmeldung zurückgeht, die Bestellung unverändert bleibt und Face ID dort nicht mehr hilft. iPhone 1 und der Laden-PC bleiben angemeldet.
+5. Danach iPhone 2 mit PIN neu anmelden und Face ID neu einrichten.
+
+Nachweis: Ergebnis im privaten Protokoll und passende Einträge im Netlify-Protokoll des Testprojekts. Bestanden ist eine Prüfung erst mit beidem.
 
 ## Automatisch vorgeprüft (Browser-Simulation, kein Ersatz für echte Geräte)
 Breiten 320, 360, 393, 852 (quer), 820 und 1366 px: Shop, Kasse, Statusseite, NEBU Control, Einstellungen ohne Überlauf und ohne Skriptfehler. Safari selbst, Mitteilungen, Ton und Papierausgabe lassen sich so nicht prüfen.

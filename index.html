@@ -526,6 +526,48 @@ button{
   font-size:17px;
 }
 
+.sauce-choice{
+  margin:18px 0 0;
+  padding:0;
+  border:0;
+}
+
+.sauce-choice legend{
+  padding:0;
+  margin-bottom:8px;
+  font-weight:800;
+}
+
+.sauce-choice label{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-height:46px;
+  border-bottom:1px solid var(--border);
+}
+
+.sauce-choice input{
+  width:22px;
+  height:22px;
+  margin:0;
+  flex:none;
+  accent-color:var(--gold);
+}
+
+.sauce-soldout{
+  color:#9f9f9f;
+}
+
+.sauce-hint{
+  margin:12px 0 0;
+  color:#ffb3b3;
+  font-weight:700;
+}
+
+.sauce-hint:empty{
+  display:none;
+}
+
 /* CART DRAWER */
 
 .cart-overlay{
@@ -1196,7 +1238,8 @@ const menu = [
       {
         name:"Sake Bowl",
         price:15.00,
-        description:"Frische Bowl mit Lachs, Avocado, Goma Wakame, Edamame, Masago und Ingwer.",
+        description:"Frische Bowl mit Lachs, Avocado, Goma Wakame, Edamame, Masago und Ingwer. Inklusive einer Sauce nach Wahl.",
+        saucen:["Sesamsauce","Spicy Mayonnaise","Wasabi Citrus","Teriyaki Sauce","Japanische Mayonnaise","Sojasauce"],
         image:"images/sake-bowl.png",
         available:true
       },
@@ -1204,7 +1247,8 @@ const menu = [
       {
         name:"Yasai Bowl",
         price:12.00,
-        description:"Frische Bowl mit Möhren, Avocado, Goma Wakame, Edamame, Gurke und Sesam.",
+        description:"Frische Bowl mit Möhren, Avocado, Goma Wakame, Edamame, Gurke und Sesam. Inklusive einer Sauce nach Wahl.",
+        saucen:["Sesamsauce","Spicy Mayonnaise","Wasabi Citrus","Teriyaki Sauce","Japanische Mayonnaise","Sojasauce"],
         image:"images/yasai-bowl.png",
         available:true
       },
@@ -2156,12 +2200,19 @@ function renderMenu(searchTerm=""){
               ? `
                 <button
                   class="add-button"
-                  onclick='addProduct(
+                  onclick='${
+                    product.saucen
+                      ? `openProductModal(
+                    ${JSON.stringify(section.category)},
+                    ${JSON.stringify(product.name)}
+                  )`
+                      : `addProduct(
                     ${JSON.stringify(productKey)},
                     ${JSON.stringify(product.name)},
                     ${product.price}
-                  )'
-                  aria-label="${product.name} hinzufügen"
+                  )`
+                  }'
+                  aria-label="${product.name} ${product.saucen ? "– Sauce auswählen" : "hinzufügen"}"
                 >
                   +
                 </button>
@@ -2466,6 +2517,8 @@ function openProductModal(category,name){
       ${product.description}
     </p>
 
+    ${product.available && product.saucen ? sauceChoiceHtml(product) : ""}
+
     ${
       product.available
         ? `
@@ -2488,6 +2541,60 @@ function openProductModal(category,name){
 
   document.body.style.overflow =
     "hidden";
+
+}
+
+/*
+Eine Sauce ist im Preis enthalten. Es wird nie eine vorausgewählt.
+Die Saucen sind Artikel aus „Extras“: Ausverkauft dort heißt ausverkauft hier.
+*/
+
+function isSauceAvailable(sauce){
+
+  return findProduct("Extras",sauce)?.available === true;
+
+}
+
+function sauceChoiceHtml(product){
+
+  return `
+
+    <fieldset
+      class="sauce-choice"
+      id="sauceChoice"
+      onchange="document.getElementById('sauceHint').textContent=''"
+    >
+
+      <legend>
+        Bitte eine Sauce auswählen (inklusive)
+      </legend>
+
+      ${
+        product.saucen.map(sauce=>{
+
+          const available =
+            isSauceAvailable(sauce);
+
+          return `
+            <label class="${available ? "" : "sauce-soldout"}">
+              <input
+                type="radio"
+                name="sauce"
+                value="${sauce}"
+                ${available ? "" : "disabled"}
+              >
+              ${sauce}${available ? "" : " (ausverkauft)"}
+            </label>
+          `;
+
+        }).join("")
+      }
+
+    </fieldset>
+
+    <p class="sauce-hint" id="sauceHint" role="alert"></p>
+
+  `;
 
 }
 
@@ -2530,11 +2637,47 @@ function addActiveModalProduct(){
       activeModalProduct.name
     );
 
-  addProduct(
-    productKey,
-    activeModalProduct.name,
-    activeModalProduct.price
-  );
+  if(activeModalProduct.saucen){
+
+    const sauce =
+      document.querySelector(
+        "#sauceChoice input:checked"
+      )?.value;
+
+    if(!sauce || !isSauceAvailable(sauce)){
+
+      document
+        .getElementById("sauceHint")
+        .textContent =
+          sauce
+            ? "Diese Sauce ist gerade ausverkauft. Bitte eine andere auswählen."
+            : activeModalProduct.saucen.some(isSauceAvailable)
+              ? "Bitte wähle zuerst eine Sauce aus."
+              : "Gerade ist keine Sauce verfügbar. Bitte ruf uns an: 0157 30642210.";
+
+      document
+        .querySelector("#sauceChoice input:not(:disabled)")
+        ?.focus();
+
+      return;
+
+    }
+
+    addProduct(
+      productKey + "||" + sauce,
+      activeModalProduct.name + " · Sauce: " + sauce,
+      activeModalProduct.price
+    );
+
+  }else{
+
+    addProduct(
+      productKey,
+      activeModalProduct.name,
+      activeModalProduct.price
+    );
+
+  }
 
   closeProductModal();
 

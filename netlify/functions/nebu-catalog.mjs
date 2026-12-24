@@ -1,3 +1,5 @@
+// saucen: genau eine davon ist im Preis enthalten und muss gewählt werden. Es sind Artikel aus „Extras“,
+// deshalb gelten deren Ausverkauft-Status und Allergene auch für die Bowl.
 export const catalog = [
  {
   "id": "p001",
@@ -45,13 +47,15 @@ export const catalog = [
   "id": "p008",
   "category": "Bowls",
   "name": "Sake Bowl",
-  "cents": 1500
+  "cents": 1500,
+  "saucen": ["p065", "p067", "p070", "p071", "p068", "p072"]
  },
  {
   "id": "p009",
   "category": "Bowls",
   "name": "Yasai Bowl",
-  "cents": 1200
+  "cents": 1200,
+  "saucen": ["p065", "p067", "p070", "p071", "p068", "p072"]
  },
  {
   "id": "p010",
@@ -458,4 +462,5 @@ export const catalog = [
   "pfandCents": 15
  }
 ];
+export const mitSauce = (product,sauce)=>product.name+' · Sauce: '+sauce.name;
 export const lookup = new Map(catalog.map(item=>[item.id,item]));

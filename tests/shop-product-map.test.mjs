@@ -34,6 +34,7 @@ test('mapping matches customer test menu',()=>{
  for(const p of mapping.products){
   const item=byId.get(p.testId);
   assert.ok(item,'Unknown customer ID '+p.testId);
+  assert.deepEqual(item.saucen,catalog.find(c=>c.id===p.testId).saucen,'Saucen '+p.name);
   assert.equal(Math.round((item.pfand||0)*100),catalog.find(c=>c.id===p.testId).pfandCents||0,'Pfand '+p.name);
   assert.equal(p.name,item.name);
   assert.equal(p.category,item.category);

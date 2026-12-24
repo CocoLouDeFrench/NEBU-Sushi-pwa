@@ -32,7 +32,9 @@ async function init(){
  if(!cfg||cfg.orderingMode!=='online')return;
  try{const m=await fetch('/shop-product-map.json',{cache:'no-store'}).then(r=>r.json());idMap=new Map(m.products.map(p=>[p.shopKey,p.testId]))}catch{cfg=null;return}
  if(typeof window.renderCart!=='function')return;
- original=window.renderCart;
+ original=window.renderCart;karteAbgleichen();
+ // Der Shop lädt seine eigene Ausverkauft-Liste nach. Danach gilt weiter auch die aus NEBU Control.
+ const anwenden=window.applyMenuState;if(typeof anwenden==='function')window.applyMenuState=function(){const out=anwenden.apply(this,arguments);if(cfg)karteAbgleichen();return out};
  window.renderCart=function(){remember();const out=original.apply(this,arguments);try{transform();restore()}catch(e){console.warn('NEBU online',e&&e.message)}return out};
  if(cfg.pickup===false&&cfg.delivery!==false)form.fulfillment='delivery';
  intro=document.querySelector('.hero p');introText=intro?.textContent;if(intro&&cfg.delivery!==false)intro.textContent=cfg.pickup===false?'Frisch zubereitet und bequem nach Hause geliefert.':'Frisch zubereitet zur Abholung oder Lieferung.';
@@ -57,11 +59,23 @@ async function refresh(){
   if(!r.ok||busy||!cfg)return;
   if(r.data.orderingMode==='whatsapp')return zurueckZuWhatsApp();
   if(r.data.orderingMode!=='online'||JSON.stringify(r.data)===JSON.stringify(cfg))return;
-  cfg=r.data;if(cfg.pickup===false&&cfg.delivery!==false)form.fulfillment='delivery';
+  cfg=r.data;karteAbgleichen();if(cfg.pickup===false&&cfg.delivery!==false)form.fulfillment='delivery';
   const id=document.activeElement?.id,message=document.getElementById('nebuMsg')?.textContent;
   window.renderCart();setMsg(message);if(id)queueMicrotask(()=>document.getElementById(id)?.focus({preventScroll:true}));
  }catch{}
 }
+// Ausverkauftes aus NEBU Control schon in der Karte und bei den Saucen zeigen, nicht erst beim Absenden.
+const gesperrt=new Set();
+function karteAbgleichen(){
+ if(typeof menu==='undefined'||typeof window.renderMenu!=='function')return;
+ const weg=new Set(cfg.disabled||[]);let neu=false;
+ for(const s of menu)for(const p of s.items){const id=idMap.get(s.category+'||'+p.name);
+  if(weg.has(id)){gesperrt.add(id);if(p.available){p.available=false;neu=true}}
+  else if(gesperrt.delete(id)&&!p.available){p.available=true;neu=true}}
+ if(neu)window.renderMenu(document.getElementById('searchInput')?.value||'');
+}
+// Schlüssel im Warenkorb: „Kategorie||Artikel“, bei Bowls mit gewählter Sauce „Kategorie||Artikel||Sauce“.
+function zeileFuer(key,menge){const [kategorie,name,sauce]=key.split('||'),z={id:idMap.get(kategorie+'||'+name),qty:menge};if(sauce)z.sauce=idMap.get('Extras||'+sauce)||'';return z}
 // Pfand steht im Shop als „zzgl.“ am Artikel und gehört in den Betrag, den der Kunde am Ende zahlt.
 const pfandSumme=()=>Object.entries(window.cart||cart).reduce((s,[key,i])=>s+Math.round((cfg.pfand?.[idMap.get(key)]||0)*100)*i.quantity,0)/100;
 const closedNow=()=>!cfg.accepting||(cfg.pickup===false&&cfg.delivery===false);
@@ -115,8 +129,8 @@ async function submit(){
  if(form.fulfillment==='delivery'&&form.address.trim().length<8)return setMsg('Bitte die vollständige Lieferadresse eintragen.');
  const entries=Object.entries(window.cart||cart);
  if(!entries.length)return setMsg('Dein Warenkorb ist leer.');
- const lines=entries.map(([key,item])=>({id:idMap.get(key),qty:item.quantity}));
- if(lines.some(l=>!l.id))return setMsg('Ein Artikel konnte nicht zugeordnet werden. Bitte Seite neu laden oder telefonisch bestellen.');
+ const lines=entries.map(([key,item])=>zeileFuer(key,item.quantity));
+ if(lines.some(l=>!l.id||l.sauce===''))return setMsg('Ein Artikel konnte nicht zugeordnet werden. Bitte Seite neu laden oder telefonisch bestellen.');
  const total=entries.reduce((s,[,i])=>s+i.price*i.quantity,0);
  busy=true;const btn=document.getElementById('nebuSubmit');if(btn)btn.disabled=true;setMsg('');
  const release=()=>{busy=false;const b=document.getElementById('nebuSubmit');if(b){b.disabled=closedNow();b.textContent='Zahlungspflichtig bestellen'}};

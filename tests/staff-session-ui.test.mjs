@@ -66,6 +66,10 @@ test('Anmeldefenster: der Cursor springt nicht aus dem Namensfeld ins PIN-Feld',
  t.d.getElementById('loginClose').click();t.d.activeElement.blur();
  t.d.getElementById('sessionButton').click();t.d.getElementById('useStaffName').click();lauf();assert.equal(t.d.activeElement.id,'loginName');
 });
+test('Küchenbon von Hand: Sauce der Bowl steht fett in eigener Zeile, Kundentext bleibt unschädlich',{skip},()=>{
+ const bon=boot().w.kitchenTicketHtml({id:'N1',nr:7,fulfillment:'pickup',status:'accepted',eta:30,createdAt:'2026-12-27T17:00:00Z',deliveryDueAt:'2026-12-27T17:30:00Z',customer:'<i>A</i>',notes:'x · Sauce: <u>y</u>',items:[{qty:2,name:'Sake Bowl · Sauce: Sesamsauce',price:15},{qty:1,name:'Grill Salmon Bowl (scharf)',price:17.8}]},false);
+ assert.ok(bon.includes('<span>Sake Bowl<br><b>Sauce: Sesamsauce</b></span>'));assert.ok(bon.includes('<span>Grill Salmon Bowl (scharf)</span>'));assert.doesNotMatch(bon,/<i>|<u>/);
+});
 test('wrong code shows error, no session',{skip},async()=>{
  const t=boot();t.d.getElementById('sessionButton').click();await t.login('falsch');
  assert.equal(t.d.getElementById('loginError').hidden,false);assert.match(txt(t.d,'loginError'),/Name oder PIN falsch/);assert.match(txt(t.d,'sessionInfo'),/Nicht angemeldet/);

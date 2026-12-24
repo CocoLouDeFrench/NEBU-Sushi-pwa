@@ -1,7 +1,7 @@
 // Öffentliche Shop-API (ohne Anmeldung): Bestellweg/Verfügbarkeit lesen, Bestellung aufgeben,
 // eigene Bestellung per Kunden-Token abfragen, Push für die eigene Bestellung registrieren.
 // Gibt niemals Daten anderer Kunden oder interne Felder heraus.
-import {catalog,lookup} from './nebu-catalog.mjs';
+import {catalog,lookup,mitSauce} from './nebu-catalog.mjs';
 import {checkAddress} from './delivery-check.mjs';
 import {json,readJson,clientIp,sha256,tx,pool,rateLimited,logError,config,getSetting} from '../lib/core.mjs';
 import {shopState,acceptingNow} from '../lib/shop-state.mjs';
@@ -54,15 +54,21 @@ async function alreadyReceived(body){
  return json({order:customerView(rowToOrder(row)),token,alreadyReceived:true});
 }
 
+const MAX_ZEILEN=catalog.reduce((n,p)=>n+(p.saucen?.length||1),0); // jede Sauce ist eine eigene Zeile
 function checkCart(requested,disabled){
- if(!Array.isArray(requested)||!requested.length||requested.length>76)return {error:'Bitte mindestens einen gültigen Artikel auswählen.',status:422};
- if(requested.some(l=>disabled.includes(l?.id)))return {error:'Ein Artikel im Warenkorb ist inzwischen ausverkauft. Bitte Warenkorb aktualisieren.',status:409};
+ if(!Array.isArray(requested)||!requested.length||requested.length>MAX_ZEILEN)return {error:'Bitte mindestens einen gültigen Artikel auswählen.',status:422};
+ const name=id=>'„'+(lookup.get(id)?.name||'Ein Artikel')+'“',weg=requested.find(l=>disabled.includes(l?.id)),ohneSauce=requested.find(l=>lookup.get(l?.id)?.saucen&&disabled.includes(l.sauce));
+ if(weg)return {error:name(weg.id)+' ist inzwischen ausverkauft. Bitte aus dem Warenkorb entfernen.',status:409};
+ if(ohneSauce)return {error:'Die Sauce '+name(ohneSauce.sauce)+' ist inzwischen ausverkauft. Bitte '+name(ohneSauce.id)+' entfernen und mit einer anderen Sauce neu auswählen.',status:409};
  const seen=new Set();let subtotalCents=0,pfandCents=0;const items=[];
  for(const line of requested){
-  if(!line||typeof line!=='object'||Object.keys(line).some(k=>!['id','qty'].includes(k)))return {error:'Ungültige Warenkorb-Daten',status:422};
+  if(!line||typeof line!=='object'||Object.keys(line).some(k=>!['id','qty','sauce'].includes(k)))return {error:'Ungültige Warenkorb-Daten',status:422};
   const product=lookup.get(line.id);
-  if(!product||!Number.isInteger(line.qty)||line.qty<1||line.qty>30||seen.has(line.id))return {error:'Ungültiger Artikel oder Menge',status:422};
-  seen.add(line.id);subtotalCents+=product.cents*line.qty;pfandCents+=(product.pfandCents||0)*line.qty;items.push({name:product.name,price:product.cents/100,qty:line.qty});
+  if(!product||!Number.isInteger(line.qty)||line.qty<1||line.qty>30)return {error:'Ungültiger Artikel oder Menge',status:422};
+  if(product.saucen&&!product.saucen.includes(line.sauce))return {error:'Bitte für '+name(line.id)+' genau eine Sauce auswählen.',code:'SAUCE_FEHLT',status:422};
+  if(!product.saucen&&'sauce' in line)return {error:'Ungültige Warenkorb-Daten',status:422};
+  const zeile=line.id+'|'+(line.sauce||'');if(seen.has(zeile))return {error:'Ungültiger Artikel oder Menge',status:422};
+  seen.add(zeile);subtotalCents+=product.cents*line.qty;pfandCents+=(product.pfandCents||0)*line.qty;items.push({name:product.saucen?mitSauce(product,lookup.get(line.sauce)):product.name,price:product.cents/100,qty:line.qty});
  }
  if(subtotalCents>100000)return {error:'Bestellwert über 1.000 €: bitte telefonisch bestellen.',status:422};
  return {items,subtotalCents,pfandCents}; // Pfand zählt nicht zum Mindestbestellwert
@@ -79,7 +85,7 @@ async function quote(req,body){
  if(!clientIp(req))return json({error:'Adressprüfung derzeit nicht verfügbar'},503);
  const aus=await lieferungAus();if(aus)return json({eligible:false,code:aus.code,message:aus.error,offerPickup:aus.offerPickup});
  if(await limited(req,'addr',[[15,900]]))return json({error:'Zu viele Adressprüfungen. Bitte kurz warten.'},429);
- const checked=checkCart(body.cart,await disabledIds());if(checked.error)return json({error:checked.error},checked.status);
+ const checked=checkCart(body.cart,await disabledIds());if(checked.error)return json({error:checked.error,...(checked.code&&{code:checked.code})},checked.status);
  if(!Object.hasOwn(PAYMENTS,body.payment??'bar'))return json({error:'Ungültige Zahlart'},422);
  const no=(code,message,offerPickup=true)=>json({eligible:false,code,message,offerPickup});
  let q;try{q=await checkAddress(String(body.address||'').slice(0,150))}catch(e){return no(e.eingabe?'ADRESSE_UNKLAR':'KARTENDIENST',e.message)}
@@ -111,7 +117,7 @@ async function create(req,body){
  const customer=String(body.customer||'').trim();if(!customer||customer.length>80)return json({error:'Bitte einen Namen mit maximal 80 Zeichen eingeben.'},422);
  const email=String(body.email||'').trim();if(email&&(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return json({error:'Bitte eine gültige E-Mail-Adresse eingeben oder das Feld leer lassen.'},422);
  const phone=String(body.phone||'').trim();const phoneError=validatePhone(phone);if(phoneError)return json({error:phoneError},422);
- const checked=checkCart(body.cart,await disabledIds(state));if(checked.error)return json({error:checked.error},checked.status);
+ const checked=checkCart(body.cart,await disabledIds(state));if(checked.error)return json({error:checked.error,...(checked.code&&{code:checked.code})},checked.status);
  const {items,subtotalCents,pfandCents}=checked;
  const notes=String(body.notes||'').trim(),floor=String(body.floor||'').trim(),bell=String(body.bell||'').trim();
  if(notes.length>500||floor.length>30||bell.length>80)return json({error:'Sonderwünsche oder Adresszusätze sind zu lang.'},422);

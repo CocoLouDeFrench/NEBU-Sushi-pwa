@@ -2,7 +2,7 @@
 // Ungeprüfte Gerichte zeigen nie „keine Allergene“, sondern den Hinweis, vor der Bestellung nachzufragen.
 import fs from 'node:fs';
 import path from 'node:path';
-import {catalog} from '../netlify/functions/nebu-catalog.mjs';
+import {catalog,lookup} from '../netlify/functions/nebu-catalog.mjs';
 import {seite} from './rechtstexte.mjs';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -30,6 +30,15 @@ export function angaben(g){
 // Kleines Skript für das Produktfenster des Shops
 export const allergeneScript=d=>`// Erzeugt von scripts/allergene.mjs
 (()=>{const DATEN=${JSON.stringify(Object.fromEntries(speisen.map(c=>[c.category+'||'+c.name,angaben(d.gerichte[c.id])]).filter(x=>x[1])))},KEINE=${JSON.stringify(catalog.filter(c=>KEIN_LEBENSMITTEL.includes(c.id)).map(c=>c.category+'||'+c.name))},OFFEN=${JSON.stringify(OFFEN)};
+// Bowl mit Saucenauswahl: Angaben der gewählten Sauce getrennt zeigen, die Angaben oben gelten ohne Sauce.
+const saucen=bowl=>{
+ const wahl=document.getElementById('sauceChoice');if(!wahl)return;
+ const kopf=document.createElement('p');kopf.style.margin='4px 0';kopf.textContent='Angaben für die Bowl ohne Sauce:';bowl.prepend(kopf);
+ const box=document.createElement('div');box.id='nebuAllergeneSauce';box.setAttribute('aria-live','polite');box.style.cssText=bowl.style.cssText;box.textContent='Die Allergene der Sauce siehst du nach der Auswahl.';wahl.after(box);
+ wahl.addEventListener('change',()=>{const name=wahl.querySelector('input:checked')?.value,x=DATEN['Extras||'+name];if(!name)return;box.replaceChildren();
+  const zeile=(titel,wert)=>{const p=document.createElement('p'),b=document.createElement('strong');p.style.margin='4px 0';b.textContent=titel+': ';p.append(b,wert);box.append(p)};
+  if(x){zeile('Allergene '+name,x.a);zeile('Zusatzstoffe '+name,x.z);if(x.s)zeile(name+' kann Spuren enthalten von',x.s)}else zeile(name,OFFEN)});
+};
 const oeffnen=window.openProductModal;if(typeof oeffnen!=='function')return;
 window.openProductModal=function(category,name){
  oeffnen(category,name);
@@ -38,11 +47,12 @@ window.openProductModal=function(category,name){
  const zeile=(titel,wert)=>{const p=document.createElement('p'),b=document.createElement('strong');p.style.margin='4px 0';b.textContent=titel+': ';p.append(b,wert);box.append(p)};
  if(x){zeile('Allergene',x.a);zeile('Zusatzstoffe',x.z);if(x.s)zeile('Kann Spuren enthalten von',x.s)}else{const p=document.createElement('p');p.textContent=OFFEN;box.append(p)}
  text.after(box);
+ saucen(box);
 };})();
 `;
 export function allergeneSeite(betreiber,d){
  const offen=offeneGerichte(d).length,gruppen=[...new Set(speisen.map(c=>c.category))];
  return seite(betreiber,'Allergene und Zusatzstoffe',`${offen?'<p><mark>Noch offen: '+offen+' von '+speisen.length+' Gerichten und Getränken</mark></p>\n':''}<p>Bei Allergien frag bitte vor der Bestellung nach: <a href="tel:+4915730642210">0157 30642210</a>. In unserer Küche werden alle Zutaten verarbeitet, Spuren lassen sich nicht ausschließen.</p>
 <p>Beilagen wie Sojasauce, Wasabi und Ingwer stehen unter „Extras“.</p>
-${gruppen.map(g=>'<h2>'+esc(g)+'</h2>\n'+speisen.filter(c=>c.category===g).map(c=>{const x=angaben(d.gerichte[c.id]);return '<p><strong>'+esc(c.name)+'</strong><br>'+(x?'Allergene: '+esc(x.a)+'<br>Zusatzstoffe: '+esc(x.z)+(x.s?'<br>Kann Spuren enthalten von: '+esc(x.s):''):'Angaben folgen')+'</p>'}).join('\n')).join('\n')}`,offen);
+${gruppen.map(g=>'<h2>'+esc(g)+'</h2>\n'+speisen.filter(c=>c.category===g).map(c=>{const x=angaben(d.gerichte[c.id]);return '<p><strong>'+esc(c.name)+'</strong><br>'+(x?'Allergene: '+esc(x.a)+'<br>Zusatzstoffe: '+esc(x.z)+(x.s?'<br>Kann Spuren enthalten von: '+esc(x.s):''):'Angaben folgen')+(c.saucen?'<br>Angaben ohne Sauce. Dazu kommt die gewählte Sauce, siehe „Extras“: '+esc(c.saucen.map(s=>lookup.get(s).name).join(', '))+'.':'')+'</p>'}).join('\n')).join('\n')}`,offen);
 }
