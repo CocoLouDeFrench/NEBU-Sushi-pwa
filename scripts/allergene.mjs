@@ -3,25 +3,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {catalog,lookup} from '../netlify/functions/nebu-catalog.mjs';
+import {BEILAGEN,KEIN_LEBENSMITTEL,MIXBOXEN,speisen} from '../netlify/lib/teilkarte.mjs';
+export {BEILAGEN,speisen};
 import {seite} from './rechtstexte.mjs';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-export const KEIN_LEBENSMITTEL=['p074']; // Stäbchen
 export const ALLERGENE={A:'Glutenhaltiges Getreide',B:'Krebstiere',C:'Eier',D:'Fisch',E:'Erdnüsse',F:'Soja',G:'Milch (einschließlich Laktose)',H:'Schalenfrüchte',I:'Sellerie',J:'Senf',K:'Sesam',L:'Schwefeldioxid und Sulfite',M:'Lupinen',N:'Weichtiere'};
 export const ZUSATZSTOFFE={1:'mit Farbstoff',2:'mit Konservierungsstoff',3:'mit Antioxidationsmittel',4:'mit Geschmacksverstärker',5:'geschwefelt',6:'geschwärzt',7:'gewachst',8:'mit Phosphat',9:'mit Süßungsmittel',10:'enthält eine Phenylalaninquelle',11:'koffeinhaltig',12:'chininhaltig'};
 // Azofarbstoffe und E104: Pflichthinweis nach Anhang V der Verordnung (EG) Nr. 1333/2008, auch bei loser Ware
 export const KINDERHINWEIS=['E102','E104','E110','E122','E124','E129'];
 const KINDERTEXT='Kann Aktivität und Aufmerksamkeit bei Kindern beeinträchtigen';
-// Liegen separat bei, bei allem Sushi (Maki, Nigiri und Inside Out vom Inhaber bestätigt am 24.12.2026).
-// Muss zu den Hinweisen der Kategorien in index.html passen (Test).
-export const BEILAGEN={kategorien:['Sashimi','Maki','Nigiri','Inside Out','Special Rolls','Mixbox Mini','Mix Box'],artikel:['p069','p066','p072']};
 export const OFFEN='Angaben zu Allergenen und Zusatzstoffen folgen. Bitte frag vor der Bestellung nach: 0157 30642210.';
-export const speisen=catalog.filter(c=>!KEIN_LEBENSMITTEL.includes(c.id));
 export function ladeAllergene(datei=path.join(ROOT,'shop-addon/allergene.json')){
  const d=JSON.parse(fs.readFileSync(datei,'utf8')),ids=new Set(speisen.map(c=>c.id));
  for(const [id,g] of Object.entries(d.gerichte)){
   if(!ids.has(id))throw Error('Allergene: unbekannter Artikel '+id);
   if(!Array.isArray(g.a)||!Array.isArray(g.z)||g.a.some(k=>!ALLERGENE[k])||g.z.some(k=>!ZUSATZSTOFFE[k]))throw Error('Allergene: ungültiges Kürzel bei '+id);
+  if(MIXBOXEN.includes(lookup.get(id).category)&&!(g.teile?.length&&g.teile.every(t=>d.gerichte[t])))throw Error('Allergene: Mixbox ohne vollständig geprüfte Sorten: '+id);
   if(g.a.includes('A')&&!g.getreide)throw Error('Allergene: Getreideart fehlt bei '+id);
   if(g.a.includes('H')&&!g.nuesse)throw Error('Allergene: Nussart fehlt bei '+id);
   if(g.farbstoffe&&(!Array.isArray(g.farbstoffe)||!g.farbstoffe.length||g.farbstoffe.some(e=>!KINDERHINWEIS.includes(e))||!g.z.includes('1')))throw Error('Allergene: Farbstoffhinweis ungültig bei '+id);

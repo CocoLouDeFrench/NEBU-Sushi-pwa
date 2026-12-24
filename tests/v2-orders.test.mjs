@@ -1,6 +1,6 @@
 import test,{after,before,beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
-import {db,env,migrate,reset,shutdown,request,freshIp,pushes,shopAdmin} from './pg-harness.mjs';
+import {db,env,migrate,reset,shutdown,request,freshIp,pushes,shopAdmin,geprueft} from './pg-harness.mjs';
 const {default:login}=await import('../netlify/functions/staff-login.mjs');
 const {default:admin}=await import('../netlify/functions/staff-admin.mjs');
 const {default:staffApi}=await import('../netlify/functions/nebu-orders.mjs');
@@ -189,20 +189,25 @@ test('Bowl mit Sauce: genau eine Pflichtauswahl, Varianten getrennt, ausverkauft
  await request(staffApi,{token:t,body:{action:'inventory-update',disabled:['p009']}});assert.match((await mit([{id:'p009',qty:1,sauce:'p067'}])).error,/^„Yasai Bowl“ ist inzwischen ausverkauft/);
 });
 
-test('Kleine Karte: Server nimmt nur diese Artikel an, NEBU Control behält die Ausverkauft-Liste getrennt',async()=>{
- const t=await staff(),mit=(cart,action='create')=>request(shop,{body:{...order({cart}),action,...(action==='quote'&&{address:'Nordstraße 44, 40477'})},ip:freshIp()});
- env.NEBU_TEILKARTE='p017,p008,p067';
- try{
-  assert.equal((await mit([{id:'p017',qty:2}])).status,201);assert.equal((await mit([{id:'p008',qty:1,sauce:'p067'},{id:'p067',qty:1}])).status,201);
-  for(const cart of [[{id:'p017',qty:1},{id:'p056',qty:1}],[{id:'p003',qty:1}]])for(const action of ['create','quote']){const r=await mit(cart,action);assert.deepEqual([r.status,r.code],[409,'NICHT_AUF_KARTE'],action);assert.match(r.error,/ist zurzeit nicht bestellbar\. Bitte aus dem Warenkorb entfernen\.$/)}
-  const sauce=await mit([{id:'p008',qty:1,sauce:'p065'}]);assert.equal(sauce.status,409);assert.match(sauce.error,/^Die Sauce „Sesamsauce“ ist zurzeit nicht bestellbar/);
-  assert.equal((await db.query('SELECT count(*)::int n FROM nebu_orders')).rows[0].n,2,'Abgelehntes wird nicht gespeichert');
-  const cfg=await request(shop,{body:{action:'config'}});assert.equal(cfg.disabled.length,73);assert.ok(!cfg.disabled.includes('p017'));
-  await request(staffApi,{token:t,body:{action:'inventory-update',disabled:['p017']}});const inv=await request(shop,{body:{action:'inventory'}});
-  assert.deepEqual([inv.disabled,inv.nichtAufKarte.length],[['p017'],73]);assert.match((await mit([{id:'p017',qty:1}])).error,/ausverkauft/);
-  env.NEBU_TEILKARTE='kaputt';assert.equal((await mit([{id:'p067',qty:1}])).status,409,'unlesbare Vorgabe sperrt');
- }finally{delete env.NEBU_TEILKARTE}
- assert.deepEqual((await request(shop,{body:{action:'config'}})).disabled,['p017']);
+test('Kleine Karte: Server nimmt nur vollständig Geprüftes an, live immer und im Test auf Wunsch',async()=>{
+ const t=await staff(),mit=(cart,action='create')=>request(shop,{body:{...order({cart}),action,...(action==='quote'&&{address:'Nordstraße 44, 40477'})},ip:freshIp()}),n=async()=>(await db.query('SELECT count(*)::int n FROM nebu_orders')).rows[0].n;
+ const BEI=['p066','p069','p072'],cfg=()=>request(shop,{body:{action:'config'}});
+ geprueft('p017','p008','p067',...BEI);assert.equal((await cfg()).disabled.length,0,'Testseite ohne Einstellung: ganze Karte');
+ for(const umgebung of ['test','live']){
+  env.NEBU_ENV=umgebung;env.NEBU_TEILKARTE=umgebung==='test'?'geprueft':'';geprueft('p017','p008','p067',...BEI);const vorher=await n();
+  try{
+   if(umgebung==='live'){await request(admin,{token:t,body:{action:'settings',set:{orderingMode:'online'}}});env.NEBU_FREIGABEN='lieferung'}
+   assert.equal((await mit([{id:'p017',qty:2}])).status,201);assert.equal((await mit([{id:'p008',qty:1,sauce:'p067'},{id:'p067',qty:1}])).status,201);
+   for(const cart of [[{id:'p017',qty:1},{id:'p056',qty:1}],[{id:'p003',qty:1}],[{id:'p074',qty:1}]])for(const action of ['create','quote']){const r=await mit(cart,action);assert.deepEqual([r.status,r.code],[409,'NICHT_AUF_KARTE'],umgebung+' '+action);assert.match(r.error,/ist zurzeit nicht bestellbar\. Bitte aus dem Warenkorb entfernen\.$/)}
+   const sauce=await mit([{id:'p008',qty:1,sauce:'p065'}]);assert.equal(sauce.status,409);assert.match(sauce.error,/^Die Sauce „Sesamsauce“ ist zurzeit nicht bestellbar/);
+   assert.equal(await n(),vorher+2,'Abgelehntes wird nicht gespeichert');assert.equal((await cfg()).disabled.length,70);
+   geprueft('p017','p003','p008','p067','p066','p069');assert.match((await mit([{id:'p017',qty:1}])).error,/„Maguro Maki“ ist zurzeit nicht/,'eine Beilage fehlt');assert.equal((await mit([{id:'p003',qty:1}])).status,201,'neu Geprüftes ist sofort dabei');
+   geprueft('p017',...BEI);await request(staffApi,{token:t,body:{action:'inventory-update',disabled:['p017']}});const inv=await request(shop,{body:{action:'inventory'}});
+   assert.deepEqual([inv.disabled,inv.nichtAufKarte.length],[['p017'],72],'NEBU Control behält die Ausverkauft-Liste getrennt');assert.match((await mit([{id:'p017',qty:1}])).error,/ausverkauft/);
+   await request(staffApi,{token:t,body:{action:'inventory-update',disabled:[]}});
+   if(umgebung==='live')for(const wert of ['','alle','p003']){env.NEBU_TEILKARTE=wert;geprueft('p017');assert.equal((await mit([{id:'p017',qty:1}])).status,409,'live hebt keine Einstellung die Sperre auf')}
+  }finally{env.NEBU_ENV='test';delete env.NEBU_TEILKARTE;delete env.NEBU_FREIGABEN}
+ }
 });
 
 test('sold-out items: staff sets, public reads, order with sold-out item refused',async()=>{

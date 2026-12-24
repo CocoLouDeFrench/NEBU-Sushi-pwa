@@ -175,6 +175,7 @@ def importieren(quelle, ziel):
             if w: k[f] = ', '.join(w)
         w = [e for e in KINDER if any(e in g[i].get('farbstoffe', []) for i in teile)]
         if w: k['farbstoffe'] = w
+        k['teile'] = teile
         g[b] = k
     Path(ziel).write_text(json.dumps({'hinweis': 'Wird mit tools/allergene-liste.py aus der ausgefüllten Excel-Liste erzeugt. Nicht von Hand ändern.', 'stand': datetime.date.today().isoformat(), 'gerichte': dict(sorted(g.items()))}, ensure_ascii=False, indent=1) + '\n', encoding='utf8')
     print(f'{len(g)} von {len(namen)} übernommen → {ziel}')

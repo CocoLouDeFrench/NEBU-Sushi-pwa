@@ -31,11 +31,14 @@ core.setPoolForTests(db);
 const {clock}=await import('../netlify/lib/delivery.mjs');const {zeitAmTag}=await import('../netlify/lib/lieferregeln.mjs');
 export const time={set(hhmm){const base=zeitAmTag(Date.now(),hhmm),start=Date.now();clock.now=()=>base+Date.now()-start}};
 time.set('18:00');
+// Prüfstand der Allergenliste: im Test gelten alle Artikel als geprüft, einzelne Tests ändern das.
+const {pruefstand,speisen}=await import('../netlify/lib/teilkarte.mjs');
+export const geprueft=(...ids)=>{pruefstand.daten={gerichte:Object.fromEntries((ids.length?ids:speisen.map(c=>c.id)).map(i=>[i,{a:[],z:[],teile:['p017']}]))}};
 const migrations=path.join(path.dirname(new URL(import.meta.url).pathname),'../netlify/database/migrations');
 export async function migrate(){for(const f of fs.readdirSync(migrations).sort())await db.query(fs.readFileSync(path.join(migrations,f),'utf8'))}
 export async function reset(){
  await db.query('TRUNCATE nebu_audit, nebu_rate_limits, nebu_push_subscriptions, nebu_settings, nebu_staff_sessions, nebu_passkeys, nebu_passkey_challenges, nebu_staff, nebu_orders, nebu_day_counters CASCADE');
- time.set('18:00');delete env.NEBU_REAL_HOURS;
+ time.set('18:00');geprueft();delete env.NEBU_REAL_HOURS;
  pushes.length=0;shopAdmin.state={statusMode:'open',prepTime:'ca. 35 Minuten',soldOut:[]};
 }
 export async function shutdown(){await db.end();await ep.stop()}

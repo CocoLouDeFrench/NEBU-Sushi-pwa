@@ -40,7 +40,7 @@ test('leere Liste: 75 Zeilen, nichts vorausgefüllt, nichts übernommen; Bowls o
 test('Beispieldaten: alle neun Mixboxen enthalten genau die Angaben ihrer Sorten laut Karte',{skip},()=>{
  werkzeug('export',LISTE);fuellen(BEISPIEL);const r=werkzeug('import',path.join(TMP,'voll.xlsx'),ZIEL);assert.match(r.stdout,/^75 von 75/,r.stderr);
  const g=ladeAllergene(ZIEL).gerichte;assert.equal(Object.keys(g).length,speisen.length);
- for(const id of BOXEN){const s=sorten(id);assert.ok(s.length>=3,id);
+ for(const id of BOXEN){const s=sorten(id);assert.ok(s.length>=3,id);assert.deepEqual([...new Set(g[id].teile)].sort(),[...new Set(s)].sort(),lookup.get(id).name+' Sorten');
   for(const f of ['a','z'])assert.deepEqual([...g[id][f]].sort(),[...new Set(s.flatMap(x=>g[x][f]))].sort(),lookup.get(id).name+' '+f);
   if(g[id].a.includes('A'))assert.deepEqual(g[id].getreide.split(', ').sort(),[...new Set(s.map(x=>g[x].getreide).filter(Boolean))].sort())}
  assert.deepEqual(g.p008.a,['I'],'Bowl ohne Sauce');assert.deepEqual(g.p065.a,['J'],'Sauce eigene Zeile');

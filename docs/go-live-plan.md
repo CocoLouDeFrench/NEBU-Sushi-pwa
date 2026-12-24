@@ -28,12 +28,16 @@ Stand: 2026-12-24. **Start ausschließlich mit Selbstabholung** (Inhaber, 24.12.
 - E102, E104, E110, E122, E124 und E129 brauchen auch bei loser Ware den Hinweis „Kann Aktivität und Aufmerksamkeit bei Kindern beeinträchtigen“. Die Liste hat dafür eine letzte Spalte. Nennt eine Notiz einen dieser Stoffe und die Spalte ist leer, bricht das Einlesen ab. Ältere Listen ohne Spalte lassen sich weiter einlesen.
 - Texte: „Tataki“ heißt in den beiden Mixboxen jetzt „Tatar (scharf)“ wie bei den einzelnen Sorten. „Hausgemacht“ ist bei Sesamsauce und Teriyaki entfernt. Sesam steht jetzt in der Beschreibung von Hot Spicy Salmon, Hot Spicy Tuna, Rainbow, Salmon on Fire und Veggie Dream.
 
-## Kleine Abholkarte (24.12.2026, nur private Vorschau)
-- Variable `NEBU_TEILKARTE`: Kennungen der einzigen bestellbaren Artikel, mit Komma getrennt. Leer = ganze Karte. Auf beiden Netlify-Projekten ist sie nicht gesetzt.
-- Auswahlregel (`scripts/teilkarte.mjs`): Der Artikel ist geprüft, bei Kategorien mit Wasabi, Ingwer und Sojasauce auch diese drei, bei Bowls mindestens eine Sauce. Mixboxen haben nur Angaben, wenn alle Sorten geprüft sind. Nennt die Variable etwas Ungeprüftes, bricht der Build ab.
+## Kleine Abholkarte (24.12.2026, vorbereitet, nicht veröffentlicht)
+- Welche Artikel bestellbar sind, steht nirgends als eigene Liste. Shopseite und Server rechnen es mit derselben Funktion (`netlify/lib/teilkarte.mjs`) aus derselben Datei `shop-addon/allergene.json` aus.
+- Variable `NEBU_TEILKARTE`: `geprueft` = kleine Karte, leer = ganze Karte. Jeder andere Wert bricht den Build ab. Auf beiden Netlify-Projekten ist sie nicht gesetzt.
+- Neu Geprüftes ergänzen: Excel-Liste ausfüllen, mit `tools/allergene-liste.py import` übernehmen, deployen. Der Artikel kommt dann von selbst auf die Karte, Mixboxen folgen, sobald alle Sorten geprüft sind. Wird eine Prüfung zurückgenommen, fällt er weg. Sind alle 75 geprüft, gilt wieder die ganze Karte samt Stäbchen.
+- Auswahlregel: Der Artikel ist geprüft, bei Kategorien mit Wasabi, Ingwer und Sojasauce auch diese drei, bei Mixboxen jede Sorte, bei Bowls mindestens eine Sauce. Ungeprüfte Saucen stehen nicht zur Wahl.
 - Gesperrt wird an vier Stellen: Die Shopseite enthält nur diese Artikel. Der Warenkorb markiert alles andere und lässt sich weder online noch per WhatsApp absenden. Der Server lehnt es bei Prüfung und Bestellung ab (`NICHT_AUF_KARTE`). NEBU Control zeigt es als „zurzeit nicht auf der Karte“, die eigene Ausverkauft-Liste bleibt getrennt.
 - Ausverkauftes aus NEBU Control gilt jetzt auch, wenn der Shop auf WhatsApp steht oder zurückgeschaltet wird.
-- Der Live-Build verlangt weiterhin alle 75 Artikel. Ein Start mit der kleinen Karte braucht dafür eine eigene Entscheidung des Inhabers.
+- **Live-Sperre, vom Inhaber freigegeben am 24.12.2026:** Mit `NEBU_TEILKARTE=geprueft` dürfen im Live-Build Artikel offen sein, weil sie nicht auf der Karte stehen. Ohne die Variable verlangt er weiterhin alle 75. Ist nichts bestellbar, stoppt er ebenfalls. Inhaber, Umsatzsteuer-ID, Löschfrist und rechtliche Prüfung sperren unverändert, ebenso Lieferung und Druckautomatik (`NEBU_FREIGABEN`).
+- Der Live-Server lehnt Ungeprüftes immer ab, unabhängig von jeder Einstellung. Auf der Testseite gilt die Sperre nur mit `NEBU_TEILKARTE=geprueft`.
+- Vor dem Start: Die geprüfte Allergenliste muss in `shop-addon/allergene.json` stehen, also im öffentlichen Repository. Das braucht die Zustimmung des Inhabers, bis dahin bleibt die Datei leer.
 - Grenze: Wer die Shopseite vor der Umstellung geöffnet hat, kann daraus noch eine WhatsApp-Nachricht schicken. Das Team vergleicht WhatsApp-Bestellungen am Starttag deshalb mit der Karte.
 - Solange die kleine Karte gilt, listen der Admin-Bereich im Shop und die Allergenseite nur deren Artikel. Ausverkauft-Häkchen der übrigen Artikel bleiben erhalten.
 - Ohne geprüfte Beilagen ist kein Sushi bestellbar. Wasabi, Ingwer und Sojasauce haben deshalb Vorrang.
@@ -41,7 +45,7 @@ Stand: 2026-12-24. **Start ausschließlich mit Selbstabholung** (Inhaber, 24.12.
 ## Offene Freigaben für den Start mit Abholung
 | Punkt | Wer | Sperrt den Start |
 |---|---|---|
-| Allergene und Zusatzstoffe, 75 Artikel mit „Geprüft: Ja“ | Inhaber | ja, der Live-Build bricht sonst ab |
+| Allergene und Zusatzstoffe: alle 75 Artikel mit „Geprüft: Ja“, bei der kleinen Karte nur deren Artikel samt Beilagen | Inhaber | ja, der Live-Build bricht sonst ab |
 | Löschfrist (Entwurf 30 Tage) | Steuerberatung, dann Inhaber | ja, der Live-Build bricht sonst ab |
 | Datenschutztext und Hinweis zum Widerruf | rechtliche Prüfung, dann Inhaber | ja, der Live-Build bricht sonst ab |
 | Drei Geräteprüfungen (Face ID, gleichzeitige Annahme, Gerätesperre) | Inhaber | ja, siehe `docs/geraeteabnahme.md` |
@@ -84,7 +88,7 @@ Im Live-Netlify-Projekt (shop.nebusushi.com) eigene Werte – **nie** die Testwe
 | `NEBU_INHABER` | Vor- und Nachname für Impressum und Datenschutz, steht bewusst nicht im Repository. Wird beim Build gelesen |
 | `NEBU_UST_ID` | Umsatzsteuer-ID für das Impressum, steht ebenfalls nicht im Repository. Form und Prüfziffer prüft der Build |
 | `NEBU_FREIGABEN` | zum Start **nicht setzen**. Später nach ausdrücklicher Freigabe `lieferung`, `druckautomatik` oder beides mit Komma. Wirkt nach dem nächsten Deploy, danach noch den Schalter in NEBU Control einstellen |
-| `NEBU_TEILKARTE` | nur für einen Start mit der kleinen Karte, siehe oben. Leer = ganze Karte. Muss beim Build und für die Functions gelten |
+| `NEBU_TEILKARTE` | `geprueft` für einen Start mit der kleinen Karte, siehe oben. Leer = ganze Karte. Wirkt live nur beim Build, der Server sperrt dort immer |
 | `NEBU_SESSION_SECRET` | signiert Mitarbeiter-Sitzungen (≥ 32 Zeichen, zufällig) |
 | `NEBU_OWNER_SETUP_CODE` | einmalige Ersteinrichtung des Inhaber-Zugangs; danach löschen |
 | `NEBU_PRINT_AGENT_TOKEN` | eigener Token für den Live-Druckdienst, zum Start nicht nötig |

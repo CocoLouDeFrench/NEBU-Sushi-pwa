@@ -21,7 +21,7 @@ export default mitZugang(async req=>{
   switch(body.action){
    case 'config':case 'inventory':{
     const [mode,state,disabled,schalter]=await Promise.all([getSetting('orderingMode'),shopState(),disabledIds(),getSetting('lieferschalter')]);
-    const open=acceptingNow(state,config.realHours,new Date(clock.now())),fehlt=nichtAufKarte(config.teilkarte);
+    const open=acceptingNow(state,config.realHours,new Date(clock.now())),fehlt=gesperrteArtikel();
     // NEBU Control speichert „disabled“ als Ausverkauft-Liste zurück. Dort steht die kleine Karte deshalb getrennt.
     const artikel=body.action==='inventory'?{disabled,nichtAufKarte:fehlt}:{disabled:[...new Set([...disabled,...fehlt])]};
     return json({orderingMode:mode,accepting:mode==='online'&&open.ok,reason:open.ok?null:open.reason,statusMode:state.statusMode,prepTime:state.prepTime,...artikel,pickup:schalter.abholung===true,delivery:schalter.lieferung===true,pfand:PFAND},200,{'cache-control':'no-store'});
@@ -36,6 +36,7 @@ export default mitZugang(async req=>{
 });
 
 // Ausverkauft = Liste aus NEBU Control ∪ Ausverkauft-Liste des Shop-Admins.
+const gesperrteArtikel=()=>config.nurGeprueft?nichtAufKarte():[];
 async function disabledIds(state){
  const own=await getSetting('disabledProducts');const shop=state||await shopState();
  return [...new Set([...(Array.isArray(own)?own:[]),...shop.soldOutIds])];
@@ -60,7 +61,7 @@ async function alreadyReceived(body){
 const MAX_ZEILEN=catalog.reduce((n,p)=>n+(p.saucen?.length||1),0); // jede Sauce ist eine eigene Zeile
 function checkCart(requested,disabled){
  if(!Array.isArray(requested)||!requested.length||requested.length>MAX_ZEILEN)return {error:'Bitte mindestens einen gültigen Artikel auswählen.',status:422};
- const name=id=>'„'+(lookup.get(id)?.name||'Ein Artikel')+'“',fehlt=nichtAufKarte(config.teilkarte);
+ const name=id=>'„'+(lookup.get(id)?.name||'Ein Artikel')+'“',fehlt=gesperrteArtikel();
  const fremd=requested.find(l=>fehlt.includes(l?.id)),fremdeSauce=requested.find(l=>lookup.get(l?.id)?.saucen&&fehlt.includes(l.sauce));
  if(fremd)return {error:name(fremd.id)+' ist zurzeit nicht bestellbar. Bitte aus dem Warenkorb entfernen.',code:'NICHT_AUF_KARTE',status:409};
  if(fremdeSauce)return {error:'Die Sauce '+name(fremdeSauce.sauce)+' ist zurzeit nicht bestellbar. Bitte '+name(fremdeSauce.id)+' entfernen und mit einer anderen Sauce neu auswählen.',code:'NICHT_AUF_KARTE',status:409};

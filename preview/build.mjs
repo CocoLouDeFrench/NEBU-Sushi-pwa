@@ -8,7 +8,8 @@ import esbuild from 'esbuild';
 import sharp from 'sharp';
 import {ladeBetreiber,impressum,datenschutz,fusszeile} from '../scripts/rechtstexte.mjs';
 import {ladeAllergene,speisen,allergeneScript,allergeneSeite} from '../scripts/allergene.mjs';
-import {moeglich,kuerzeShop} from '../scripts/teilkarte.mjs';
+import {kuerzeShop} from '../scripts/teilkarte.mjs';
+import {bestellbar} from '../netlify/lib/teilkarte.mjs';
 import {ladePlanung} from './fahrzeiten.mjs';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),OUT=path.join(ROOT,'dist-preview');
 const r=p=>path.join(ROOT,p),read=p=>fs.readFileSync(r(p),'utf8'),write=(p,c)=>{fs.mkdirSync(path.dirname(path.join(OUT,p)),{recursive:true});fs.writeFileSync(path.join(OUT,p),c)};
@@ -25,9 +26,10 @@ function page(name,html){
  for(const m of html.matchAll(/<script(?![^>]*(?:src=|ld\+json))[^>]*>([\s\S]*?)<\/script>/g))esbuild.transformSync(m[1],{loader:'js'}); // bricht ab, falls ein Dialog in einer nicht umgestellten Funktion steht
  write(name,html.replace(/^<!doctype html>/i,'<!DOCTYPE html>'));
 }
-const allergene=ladeAllergene(process.env.NEBU_ALLERGENE);
+// NEBU_ALLERGENE: private Allergenliste (JSON aus tools/allergene-liste.py), gilt für Seiten und Testserver
+const LISTE=path.resolve(process.env.NEBU_ALLERGENE||r('shop-addon/allergene.json')),allergene=ladeAllergene(LISTE);
 // Kleine Abholkarte: alles, was laut Allergenliste samt Beilagen geprüft ist. In der Testhilfe lässt sich auf die ganze Karte umschalten.
-const klein=moeglich(allergene);console.log('Kleine Abholkarte: '+klein.length+' Artikel');
+const klein=bestellbar(allergene);console.log('Kleine Abholkarte: '+klein.length+' Artikel');
 // Für den Test „alter Warenkorb“: ein ungeprüfter Artikel und einer, dem nur die Beilagen fehlen
 const weg=speisen.filter(c=>!klein.includes(c.id)&&!c.saucen),alt=[weg.find(c=>!allergene.gerichte[c.id]),weg.find(c=>allergene.gerichte[c.id])].filter(Boolean).map(c=>({key:c.category+'||'+c.name,name:c.name,price:c.cents/100}));
 const shop=once(once(kuerzeShop(read('index.html'),klein.length?klein:null,'if(!window.nebuGanzeKarte)'),'function sendWhatsAppOrder(){','async function sendWhatsAppOrder(){'),'function imageCandidates(product){','function imageCandidates(product){const hit=imagePaths(product).find(p=>nebuImages[p]);return [hit?nebuImages[hit]:"nebu-logo.png"]}\nfunction imagePaths(product){').replace('</title>','</title><script src="images.js"></script>');
@@ -42,9 +44,10 @@ write('shop-product-map.json',read('push-test/shop-product-map.json'));write('fr
 // Testserver
 const pglite=path.dirname(createRequire(import.meta.url).resolve('@electric-sql/pglite'));
 await esbuild.build({entryPoints:[r('preview/server.js')],outfile:path.join(OUT,'server.bundle.js'),bundle:true,format:'iife',globalName:'NebuServer',platform:'browser',target:'es2022',charset:'utf8',legalComments:'none',loader:{'.sql':'text'},external:['node:*','fs','path','fs/promises','crypto','url','util'],logLevel:'error',
- define:{NEBU_KLEINE_KARTE:JSON.stringify(klein.join(',')),'process.env.ADMIN_PASSWORD':'"vorschau"','import.meta.url':'"https://nebu.test/"'},
+ define:{'process.env.ADMIN_PASSWORD':'"vorschau"','import.meta.url':'"https://nebu.test/"'},
  plugins:[{name:'attrappen',setup(b){
   b.onLoad({filter:/netlify\/lib\/zugang\.mjs$/},()=>({contents:'export const mitZugang=fn=>fn;',loader:'js'})); // Zugang regelt hier claude.ai
+  b.onLoad({filter:/shop-addon\/allergene\.json$/},()=>({contents:fs.readFileSync(LISTE,'utf8'),loader:'json'}));
   b.onResolve({filter:/^(@netlify\/(blobs|database)|web-push)$/},()=>({path:r('preview/mocks.js')}));
   b.onLoad({filter:/netlify\/functions\/(delivery-check|shop-state-preview)\.mjs$/},a=>({contents:"import {mockFetch as fetch} from '../../preview/services.js';\n"+fs.readFileSync(a.path,'utf8'),loader:'js',resolveDir:path.dirname(a.path)}));
  }}]});

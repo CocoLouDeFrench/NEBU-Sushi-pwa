@@ -1,20 +1,12 @@
-// Kleine Karte beim Bauen: nur Artikel, deren Angaben samt Beilagen geprüft sind. Die Liste kommt aus NEBU_TEILKARTE,
-// die Prüfdaten aus der Allergenliste. Der Live-Build verlangt davon unabhängig weiterhin alle Artikel (scripts/build.mjs).
+// Kleine Karte beim Bauen. Welche Artikel darauf stehen, rechnet netlify/lib/teilkarte.mjs aus der Allergenliste aus.
 import {lookup} from '../netlify/functions/nebu-catalog.mjs';
-import {leseTeilkarte} from '../netlify/lib/teilkarte.mjs';
-import {speisen,BEILAGEN} from './allergene.mjs';
+import {kleineKarte} from '../netlify/lib/teilkarte.mjs';
 
-// Mixboxen haben nur Angaben, wenn alle Sorten geprüft sind (tools/allergene-liste.py). Eine Bowl braucht mindestens eine geprüfte Sauce.
-export function moeglich(d,karte=null){
- const ok=id=>!!d.gerichte[id],beilagen=BEILAGEN.artikel.every(ok);
- return speisen.filter(c=>ok(c.id)&&(beilagen||!BEILAGEN.kategorien.includes(c.category))&&(!c.saucen||c.saucen.some(s=>ok(s)&&(!karte||karte.has(s))))).map(c=>c.id);
-}
-// null = ganze Karte. Bricht ab, sobald ein Artikel nicht vollständig geprüft ist.
-export function pruefeTeilkarte(text,d){
- const karte=leseTeilkarte(text);if(!karte)return null;
- const genannt=String(text).split(',').map(x=>x.trim()),frei=moeglich(d,karte),falsch=genannt.filter(id=>!frei.includes(id));
- if(falsch.length)throw Error('Kleine Karte: nicht vollständig geprüft: '+falsch.map(id=>lookup.get(id)?.name||id||'leere Angabe').join(', '));
- return [...karte];
+// NEBU_TEILKARTE: leer = ganze Karte, „geprueft“ = nur vollständig Geprüftes. Ergebnis null = ganze Karte.
+export function karteFuerBuild(wert,d){
+ const w=String(wert||'').trim();
+ if(!['','geprueft'].includes(w))throw Error('NEBU_TEILKARTE: erlaubt ist nur „geprueft“ oder leer, nicht „'+w+'“');
+ return w?kleineKarte(d):null;
 }
 // Kürzt die Karte in der Shopseite selbst, noch bevor sie gezeichnet wird: Alles andere kommt gar nicht erst in den Warenkorb.
 export function kuerzeShop(html,ids,bedingung=''){
