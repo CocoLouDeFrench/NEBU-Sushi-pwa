@@ -24,7 +24,7 @@ Stand: 2026-12-24. **Start ausschließlich mit Selbstabholung** (Inhaber, 24.12.
 - Was in NEBU Control ausverkauft ist, zeigt der Shop jetzt schon in der Karte und nicht erst beim Absenden.
 
 ## Beilagen, Farbstoffhinweis und Texte (24.12.2026, noch auf keiner Netlify-Seite)
-- Wasabi, Ingwer und Sojasauce liegen separat bei. Bei Sashimi, Special Rolls und allen Mixboxen zeigt das Produktfenster ihre Angaben getrennt vom Gericht (`BEILAGEN` in `scripts/allergene.mjs`, ein Test vergleicht mit den Kategoriehinweisen in `index.html`).
+- Wasabi, Ingwer und Sojasauce liegen separat bei. Das gilt für alles Sushi: Sashimi, Maki, Nigiri, Inside Out, Special Rolls und alle Mixboxen (Maki, Nigiri und Inside Out vom Inhaber bestätigt am 24.12.2026, der Hinweis steht jetzt auch bei diesen Kategorien in der Karte). Dort zeigt das Produktfenster ihre Angaben getrennt vom Gericht (`BEILAGEN` in `scripts/allergene.mjs`, ein Test vergleicht mit den Kategoriehinweisen in `index.html`).
 - E102, E104, E110, E122, E124 und E129 brauchen auch bei loser Ware den Hinweis „Kann Aktivität und Aufmerksamkeit bei Kindern beeinträchtigen“. Die Liste hat dafür eine letzte Spalte. Nennt eine Notiz einen dieser Stoffe und die Spalte ist leer, bricht das Einlesen ab. Ältere Listen ohne Spalte lassen sich weiter einlesen.
 - Texte: „Tataki“ heißt in den beiden Mixboxen jetzt „Tatar (scharf)“ wie bei den einzelnen Sorten. „Hausgemacht“ ist bei Sesamsauce und Teriyaki entfernt. Sesam steht jetzt in der Beschreibung von Hot Spicy Salmon, Hot Spicy Tuna, Rainbow, Salmon on Fire und Veggie Dream.
 
@@ -35,7 +35,8 @@ Stand: 2026-12-24. **Start ausschließlich mit Selbstabholung** (Inhaber, 24.12.
 - Ausverkauftes aus NEBU Control gilt jetzt auch, wenn der Shop auf WhatsApp steht oder zurückgeschaltet wird.
 - Der Live-Build verlangt weiterhin alle 75 Artikel. Ein Start mit der kleinen Karte braucht dafür eine eigene Entscheidung des Inhabers.
 - Grenze: Wer die Shopseite vor der Umstellung geöffnet hat, kann daraus noch eine WhatsApp-Nachricht schicken. Das Team vergleicht WhatsApp-Bestellungen am Starttag deshalb mit der Karte.
-- Solange die kleine Karte gilt, listet der Admin-Bereich im Shop nur deren Artikel. Beim Speichern dort gehen Ausverkauft-Häkchen anderer Artikel verloren. Vor dem Wechsel zur ganzen Karte die Liste einmal prüfen.
+- Solange die kleine Karte gilt, listen der Admin-Bereich im Shop und die Allergenseite nur deren Artikel. Ausverkauft-Häkchen der übrigen Artikel bleiben erhalten.
+- Ohne geprüfte Beilagen ist kein Sushi bestellbar. Wasabi, Ingwer und Sojasauce haben deshalb Vorrang.
 
 ## Offene Freigaben für den Start mit Abholung
 | Punkt | Wer | Sperrt den Start |
@@ -83,6 +84,7 @@ Im Live-Netlify-Projekt (shop.nebusushi.com) eigene Werte – **nie** die Testwe
 | `NEBU_INHABER` | Vor- und Nachname für Impressum und Datenschutz, steht bewusst nicht im Repository. Wird beim Build gelesen |
 | `NEBU_UST_ID` | Umsatzsteuer-ID für das Impressum, steht ebenfalls nicht im Repository. Form und Prüfziffer prüft der Build |
 | `NEBU_FREIGABEN` | zum Start **nicht setzen**. Später nach ausdrücklicher Freigabe `lieferung`, `druckautomatik` oder beides mit Komma. Wirkt nach dem nächsten Deploy, danach noch den Schalter in NEBU Control einstellen |
+| `NEBU_TEILKARTE` | nur für einen Start mit der kleinen Karte, siehe oben. Leer = ganze Karte. Muss beim Build und für die Functions gelten |
 | `NEBU_SESSION_SECRET` | signiert Mitarbeiter-Sitzungen (≥ 32 Zeichen, zufällig) |
 | `NEBU_OWNER_SETUP_CODE` | einmalige Ersteinrichtung des Inhaber-Zugangs; danach löschen |
 | `NEBU_PRINT_AGENT_TOKEN` | eigener Token für den Live-Druckdienst, zum Start nicht nötig |

@@ -1305,7 +1305,7 @@ const menu = [
 
   {
     category:"Maki",
-    note:"Es werden jeweils 6 Stück serviert.",
+    note:"Es werden jeweils 6 Stück serviert. Dazu gibt es Wasabi, Ingwer und Sojasauce.",
     items:[
 
       {
@@ -1449,7 +1449,7 @@ const menu = [
 
   {
     category:"Nigiri",
-    note:"Es werden jeweils 2 Stück serviert.",
+    note:"Es werden jeweils 2 Stück serviert. Dazu gibt es Wasabi, Ingwer und Sojasauce.",
     items:[
 
       {
@@ -1537,7 +1537,7 @@ const menu = [
 
   {
     category:"Inside Out",
-    note:"Es werden jeweils 8 Stück serviert.",
+    note:"Es werden jeweils 8 Stück serviert. Dazu gibt es Wasabi, Ingwer und Sojasauce.",
     items:[
 
       {
@@ -3789,6 +3789,8 @@ function closeAdminPanelFromOverlay(event){
 
 }
 
+let adminHiddenSoldOut = [];
+
 function renderAdminPanel(state){
 
   const panel =
@@ -3812,6 +3814,13 @@ function renderAdminPanel(state){
     });
 
   });
+
+  /* Ausverkauftes, das gerade nicht auf der Karte steht: bleibt beim Speichern erhalten. */
+
+  adminHiddenSoldOut =
+    state.soldOut.filter(key=>
+      !allItems.some(item=> item.key === key)
+    );
 
   const prepTimeOptions = [
     "ca. 15 Minuten",
@@ -4078,7 +4087,8 @@ async function saveAdminChanges(){
   const soldOut =
     Array.from(checkboxes)
       .filter(checkbox=> checkbox.checked)
-      .map(checkbox=> checkbox.dataset.key);
+      .map(checkbox=> checkbox.dataset.key)
+      .concat(adminHiddenSoldOut);
 
   try{
 

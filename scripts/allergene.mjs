@@ -12,8 +12,9 @@ export const ZUSATZSTOFFE={1:'mit Farbstoff',2:'mit Konservierungsstoff',3:'mit 
 // Azofarbstoffe und E104: Pflichthinweis nach Anhang V der Verordnung (EG) Nr. 1333/2008, auch bei loser Ware
 export const KINDERHINWEIS=['E102','E104','E110','E122','E124','E129'];
 const KINDERTEXT='Kann Aktivität und Aufmerksamkeit bei Kindern beeinträchtigen';
-// Liegen separat bei. Muss zu den Hinweisen der Kategorien in index.html passen (Test).
-export const BEILAGEN={kategorien:['Sashimi','Special Rolls','Mixbox Mini','Mix Box'],artikel:['p069','p066','p072']};
+// Liegen separat bei, bei allem Sushi (Maki, Nigiri und Inside Out vom Inhaber bestätigt am 24.12.2026).
+// Muss zu den Hinweisen der Kategorien in index.html passen (Test).
+export const BEILAGEN={kategorien:['Sashimi','Maki','Nigiri','Inside Out','Special Rolls','Mixbox Mini','Mix Box'],artikel:['p069','p066','p072']};
 export const OFFEN='Angaben zu Allergenen und Zusatzstoffen folgen. Bitte frag vor der Bestellung nach: 0157 30642210.';
 export const speisen=catalog.filter(c=>!KEIN_LEBENSMITTEL.includes(c.id));
 export function ladeAllergene(datei=path.join(ROOT,'shop-addon/allergene.json')){
@@ -66,9 +67,9 @@ window.openProductModal=function(category,name){
  beilagen(box,category);
 };})();
 `;
-export function allergeneSeite(betreiber,d){
- const offen=offeneGerichte(d).length,gruppen=[...new Set(speisen.map(c=>c.category))];
- return seite(betreiber,'Allergene und Zusatzstoffe',`${offen?'<p><mark>Noch offen: '+offen+' von '+speisen.length+' Gerichten und Getränken</mark></p>\n':''}<p>Bei Allergien frag bitte vor der Bestellung nach: <a href="tel:+4915730642210">0157 30642210</a>. In unserer Küche werden alle Zutaten verarbeitet, Spuren lassen sich nicht ausschließen.</p>
-<p>Beilagen wie Sojasauce, Wasabi und Ingwer stehen unter „Extras“.</p>
-${gruppen.map(g=>'<h2>'+esc(g)+'</h2>\n'+(BEILAGEN.kategorien.includes(g)?'<p>Wasabi, Ingwer und Sojasauce liegen separat bei. Deren Angaben stehen unter „Extras“.</p>\n':'')+speisen.filter(c=>c.category===g).map(c=>{const x=angaben(d.gerichte[c.id]);return '<p><strong>'+esc(c.name)+'</strong><br>'+(x?'Allergene: '+esc(x.a)+'<br>Zusatzstoffe: '+esc(x.z)+(x.f?'<br>Farbstoffhinweis: '+esc(x.f):'')+(x.s?'<br>Kann Spuren enthalten von: '+esc(x.s):''):'Angaben folgen')+(c.saucen?'<br>Angaben ohne Sauce. Dazu kommt die gewählte Sauce, siehe „Extras“: '+esc(c.saucen.map(s=>lookup.get(s).name).join(', '))+'.':'')+'</p>'}).join('\n')).join('\n')}`,offen);
+// karte: Kennungen der kleinen Karte (scripts/teilkarte.mjs), ohne Angabe die ganze Karte
+export function allergeneSeite(betreiber,d,karte=null){
+ const auf=c=>!karte||karte.includes(c.id),bei=speisen.some(c=>auf(c)&&BEILAGEN.kategorien.includes(c.category)),liste=speisen.filter(c=>auf(c)||bei&&BEILAGEN.artikel.includes(c.id)),offen=offeneGerichte(d).filter(c=>liste.includes(c)).length,gruppen=[...new Set(liste.map(c=>c.category))];
+ return seite(betreiber,'Allergene und Zusatzstoffe',`${offen?'<p><mark>Noch offen: '+offen+' von '+liste.length+' Gerichten und Getränken</mark></p>\n':''}<p>Bei Allergien frag bitte vor der Bestellung nach: <a href="tel:+4915730642210">0157 30642210</a>. In unserer Küche werden alle Zutaten verarbeitet, Spuren lassen sich nicht ausschließen.</p>
+${bei?'<p>Beilagen wie Sojasauce, Wasabi und Ingwer stehen unter „Extras“.</p>\n':''}${gruppen.map(g=>'<h2>'+esc(g)+'</h2>\n'+(BEILAGEN.kategorien.includes(g)?'<p>Wasabi, Ingwer und Sojasauce liegen separat bei. Deren Angaben stehen unter „Extras“.</p>\n':'')+liste.filter(c=>c.category===g).map(c=>{const x=angaben(d.gerichte[c.id]);return '<p><strong>'+esc(c.name)+'</strong><br>'+(x?'Allergene: '+esc(x.a)+'<br>Zusatzstoffe: '+esc(x.z)+(x.f?'<br>Farbstoffhinweis: '+esc(x.f):'')+(x.s?'<br>Kann Spuren enthalten von: '+esc(x.s):''):'Angaben folgen')+(c.saucen?'<br>Angaben ohne Sauce. Dazu kommt die gewählte Sauce, siehe „Extras“: '+esc(c.saucen.filter(s=>!karte||karte.includes(s)).map(s=>lookup.get(s).name).join(', '))+'.':'')+'</p>'}).join('\n')).join('\n')}`,offen);
 }

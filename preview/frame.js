@@ -5,6 +5,7 @@ const state=(()=>{try{return JSON.parse(window.name)||{}}catch{return {}}})();
 state.off=state.off||0;state.ls=state.ls||{};state.ss=state.ss||{};
 const save=()=>{window.name=JSON.stringify(state)};save();
 window.nebuGanzeKarte=!!state.ganz;
+if(state.ganz&&/\/allergene\.html$/.test(location.pathname))location.replace('allergene-ganz.html');
 
 // Testuhr
 const RealDate=Date,now=()=>RealDate.now()+state.off;

@@ -139,6 +139,11 @@ test('Kleine Karte: nur diese Artikel sind da; alte Warenkörbe gehen weder onli
   await senden();assert.equal(raus().length,1,orderingMode+': danach geht die Bestellung hinaus');
  }
 });
+test('Admin-Bereich im Shop: Ausverkauftes außerhalb der kleinen Karte bleibt beim Speichern erhalten',{skip},async()=>{
+ const t=await boot({config:{orderingMode:'whatsapp',disabled:[]},karte:['p003','p017']});t.w.openAdminPanel({statusMode:'open',prepTime:'ca. 35 Minuten',soldOut:['Vorspeisen||Edamame','Mix Box||Maki Box']});
+ const felder=[...t.d.querySelectorAll('#adminItemList input')];assert.deepEqual(felder.map(f=>[f.dataset.key,f.checked]),[['Vorspeisen||Edamame',true],['Maki||Maguro Maki',false]]);
+ felder[0].checked=false;felder[1].checked=true;await t.w.saveAdminChanges();assert.deepEqual(t.calls.filter(c=>c.url.includes('menu-state')).at(-1).body.soldOut,['Maki||Maguro Maki','Mix Box||Maki Box']);
+});
 test('Seite schon offen: neue Sperre gilt nach dem Öffnen des Warenkorbs, auch im WhatsApp-Weg und nach dem Notfall-Umschalten',{skip},async()=>{
  for(const start of ['whatsapp','online']){
   const config={orderingMode:start,accepting:true,delivery:false,disabled:[]},t=await boot({config}),meldungen=[];t.w.alert=m=>meldungen.push(m);
@@ -177,14 +182,14 @@ test('allergens: unchecked dishes never look allergen-free, checked data is show
 
 test('Beilagen und Farbstoffhinweis: getrennt vom Gericht, nur wo die Karte Beilagen nennt',{skip},async()=>{
  const t=await boot({config:{orderingMode:'whatsapp'}}),datei=path.join(os.tmpdir(),'nebu-beilagen-'+process.pid+'.json'),lade=g=>{fs.writeFileSync(datei,JSON.stringify({gerichte:g}));try{return ladeAllergene(datei)}finally{fs.unlinkSync(datei)}};
- const h=fs.readFileSync(path.join(ROOT,'index.html'),'utf8'),i=h.indexOf('const menu = ['),mit=vm.runInNewContext(h.slice(i,h.indexOf('\n];',i)+3).replace('const menu','var menu')+';menu').filter(c=>/Wasabi, Ingwer, Sojasauce/.test(c.note||'')).map(c=>c.category);assert.deepEqual(BEILAGEN.kategorien,[...mit]);
+ const h=fs.readFileSync(path.join(ROOT,'index.html'),'utf8'),i=h.indexOf('const menu = ['),mit=vm.runInNewContext(h.slice(i,h.indexOf('\n];',i)+3).replace('const menu','var menu')+';menu').filter(c=>/Wasabi, Ingwer(,| und) Sojasauce/.test(c.note||'')).map(c=>c.category);assert.deepEqual(BEILAGEN.kategorien,[...mit]);
  for(const f of [['E133'],[]])assert.throws(()=>lade({p069:{a:['J'],z:['1'],farbstoffe:f}}),/Farbstoffhinweis/);assert.throws(()=>lade({p069:{a:['J'],z:[],farbstoffe:['E102']}}),/Farbstoffhinweis/);
  const d=lade({p012:{a:['D'],z:[]},p069:{a:['J'],z:['1'],farbstoffe:['E102']}}),s=t.d.createElement('script');s.textContent=allergeneScript(d);t.d.body.append(s);
  const auf=(c,n)=>{t.w.closeProductModal();t.w.openProductModal(c,n);return [t.d.querySelector('#nebuAllergene').textContent,t.d.querySelector('#nebuAllergeneBeilagen')?.textContent]};
  const [gericht,bei]=auf('Sashimi','Sake Sashimi (6 Stück)');assert.equal(gericht,'Allergene: FischZusatzstoffe: keine kennzeichnungspflichtigen');
  assert.match(bei,/^Separat dabei: Wasabi, Ingwer und Sojasauce\. Nicht in den Angaben oben enthalten\.Ingwer, Sojasauce: Angaben.*folgen/);assert.match(bei,/Allergene Wasabi: SenfZusatzstoffe Wasabi: mit FarbstoffFarbstoffhinweis Wasabi: E102: Kann Aktivität und Aufmerksamkeit bei Kindern beeinträchtigen$/);
- assert.ok(auf('Mix Box','Nigiri Box')[1]);assert.equal(auf('Maki','Sake Maki')[1],undefined);assert.match(auf('Extras','Wasabi')[0],/Farbstoffhinweis: E102: Kann Aktivität/);
- const seite=allergeneSeite(ladeBetreiber(null,{}),d);assert.equal(seite.split('liegen separat bei').length,5);assert.match(seite,/Farbstoffhinweis: E102: Kann Aktivität/);
+ assert.ok(auf('Mix Box','Nigiri Box')[1]);for(const [c,n] of [['Maki','Sake Maki'],['Nigiri','Sake Nigiri'],['Inside Out','Vegan Roll']])assert.match(auf(c,n)[1],/^Separat dabei: Wasabi, Ingwer und Sojasauce/);assert.equal(auf('Vorspeisen','Edamame')[1],undefined);assert.match(auf('Extras','Wasabi')[0],/Farbstoffhinweis: E102: Kann Aktivität/);
+ const seite=allergeneSeite(ladeBetreiber(null,{}),d);assert.equal(seite.split('liegen separat bei').length,8);assert.match(seite,/Farbstoffhinweis: E102: Kann Aktivität/);
 });
 
 test('Bowl im Produktfenster: Allergene der gewählten Sauce stehen getrennt, offene Angaben bleiben offen',{skip},async()=>{

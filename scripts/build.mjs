@@ -54,7 +54,7 @@ const headers=(img)=>`/*
   X-Robots-Tag: noindex, nofollow
 `;
 
-write('impressum.html',impressum(betreiber));write('datenschutz.html',datenschutz(betreiber,{lieferung:LIEFERUNG}));write('allergene.html',allergeneSeite(betreiber,allergene));write('allergene.js',allergeneScript(allergene));
+write('impressum.html',impressum(betreiber));write('datenschutz.html',datenschutz(betreiber,{lieferung:LIEFERUNG}));write('allergene.html',allergeneSeite(betreiber,allergene,karte));write('allergene.js',allergeneScript(allergene));
 if(ENV==='live'){
  write('index.html',shopHtml());
  for(const f of ['images','nebu-logo.png','nebu-logo-web.png','robots.txt','sitemap.xml'])copy(f,f); // nebu-logo.png bleibt für fremde Verweise erreichbar
