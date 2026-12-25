@@ -20,6 +20,8 @@ Diese drei Prüfungen fehlen noch. Sie laufen auf der geschützten Testseite, ak
 3. Richtig, wenn der eigene Name ohne PIN-Eingabe erscheint.
 4. Gegenprobe: noch einmal abmelden und mit der PIN anmelden. Der zweite Weg muss weiter funktionieren.
 
+Stand 25.12.2026, 01:57 Uhr: Auf einem iPhone sind Abmelden und Anmelden mit Face ID im Protokoll belegt und vom Inhaber bestätigt. Offen sind das zweite Gerät und die Gegenprobe mit der PIN. B und C sind noch offen, NEBU Control war nur auf einem Gerät geöffnet.
+
 **B. Zwei Geräte nehmen gleichzeitig an (iPhone 1 und iPhone 2)**
 1. Über die Bestellseite eine Testbestellung mit Selbstabholung aufgeben.
 2. Dieselbe Bestellung auf beiden iPhones öffnen, verschiedene Abholzeiten einstellen (zum Beispiel 20 und 40 Minuten) und möglichst im selben Moment annehmen.
