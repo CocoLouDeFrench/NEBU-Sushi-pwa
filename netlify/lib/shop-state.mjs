@@ -21,7 +21,8 @@ export function berlinMinutes(d=new Date()){
 // Ob gerade bestellt werden kann. Öffnungszeiten gelten nur live (Test soll jederzeit testbar sein, siehe config.realHours).
 export function acceptingNow(state,realHours,now=new Date()){
  if(state.statusMode==='closed')return {ok:false,reason:'Wir nehmen gerade keine Bestellungen an. Öffnungszeiten: '+OPENING.label+'.'};
- if(state.statusMode==='open'||!realHours)return {ok:true};
+ // „Geöffnet“ im Shop-Admin hebt die Zeiten nicht auf, wie im bisherigen Shop. Sonst kämen Bestellungen nachts an, wenn es stehen bleibt.
+ if(!realHours)return {ok:true};
  const m=berlinMinutes(now);
  return m>=OPENING.open&&m<OPENING.lastOrder?{ok:true}:{ok:false,reason:'Online-Bestellungen sind '+OPENING.label+' möglich.'};
 }

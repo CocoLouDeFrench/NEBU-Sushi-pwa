@@ -13,7 +13,7 @@ Stand: 2026-12-24. **Start ausschließlich mit Selbstabholung** (Inhaber, 24.12.
 ## Entscheidungen des Inhabers (19.11.2026)
 - **Abholzeit:** Das Personal legt sie bei der Annahme fest (seit 23.12.2026: 10–90 Min. in 5-Minuten-Schritten). Keine Vorbestellung über den Online-Weg.
 - **Lieferung (geändert am 24.12.2026):** zum Start **aus**, nur Selbstabholung. Der Server sperrt Lieferung und Druckautomatik live, ein Schalter in NEBU Control allein genügt nicht. Shop, Datenschutzerklärung und NEBU Control richten sich danach. Regeln für später (bis 3 km Fahrstrecke, nicht Altstadt; seit 23.12.2026: unter 1,5 km 2,00 €/Mindestwert 25 €, ab 1,5 bis 3 km 3,50 €/40 €).
-- **Verwaltung:** Öffnungsstatus, Zubereitungszeit und Ausverkauft bleiben im bisherigen Shop-Admin; NEBU übernimmt sie automatisch. Öffnungszeiten live: 16:00–20:50 Uhr (Status „Automatisch“).
+- **Verwaltung:** Öffnungsstatus, Zubereitungszeit und Ausverkauft bleiben im bisherigen Shop-Admin; NEBU übernimmt sie automatisch. Öffnungszeiten live: 16:00–20:50 Uhr, auch wenn der Status auf „Geöffnet“ steht (wie im bisherigen Shop). „Geschlossen“ sperrt sofort.
 - **Umstellung:** Bestehendes Live-Projekt wird erweitert, Online-Bestellung startet **aus**.
 
 ## Sauce bei Sake Bowl und Yasai Bowl (24.12.2026)
@@ -54,6 +54,8 @@ Stand: 2026-12-24. **Start ausschließlich mit Selbstabholung** (Inhaber, 24.12.
 | Gemeinsame Aktualisierung der Testseite | erledigt am 24.12.2026, 16:37 Uhr, Commit `8b09972` | nein |
 | Ein Testbon am Epson | Inhaber, gesonderte Druckfreigabe | dringend empfohlen, sonst ist der Küchenbon nie auf Papier geprüft |
 | Live-Werte und Datenbank im Live-Projekt, dann Veröffentlichung | Inhaber, ausdrückliche Freigabe | ja, letzter Schritt |
+
+**Generalprobe der Live-Fassung (25.12.2026, nur lokal, erfundene Bestellungen, kein Druck):** Live-Build, Ersteinrichtung, PIN, Face ID, Umschalten auf Online, Bestellung, Annahme, Küchenbon als Ansicht, Abholung, Rückschalten auf WhatsApp und alle Sperren (Lieferung, Druckautomatik, ungeprüfte Artikel, Uhrzeit, Geschlossen) laufen durch. Ohne Inhaber, USt-ID, Löschfrist und rechtliche Prüfung bricht der Live-Build wie vorgesehen ab. Noch ohne Foto: Vegan Box S, Coca-Cola, Coca-Cola Zero Sugar.
 
 Nicht nötig für den Start: Liefergebiet, Fahrzeiten, Fahrerprüfung, Druckautomatik.
 

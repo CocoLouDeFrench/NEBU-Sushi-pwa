@@ -299,7 +299,7 @@ test('opening hours apply live in auto mode (16:00–20:50 Berlin), not in test'
  assert.equal(acceptingNow({statusMode:'auto'},true,at('2026-11-19T19:49:00Z')).ok,true,'20:49');
  assert.equal(acceptingNow({statusMode:'auto'},true,at('2026-11-19T19:50:00Z')).ok,false,'20:50');
  assert.equal(acceptingNow({statusMode:'auto'},true,at('2026-07-01T18:30:00Z')).ok,true,'Sommerzeit 20:30');
- assert.equal(acceptingNow({statusMode:'open'},true,at('2026-11-19T08:00:00Z')).ok,true,'Admin: geöffnet');
+ for(const [z,ok] of [['08:00',false],['02:00',false],['17:00',true],['20:30',false]])assert.equal(acceptingNow({statusMode:'open'},true,at('2026-11-19T'+z+':00Z')).ok,ok,'Admin „Geöffnet“ hält die Zeiten ein: '+z+' UTC');
  assert.equal(acceptingNow({statusMode:'closed'},false).ok,false);
  assert.equal(acceptingNow({statusMode:'auto'},false,at('2026-11-19T08:00:00Z')).ok,true);
 });

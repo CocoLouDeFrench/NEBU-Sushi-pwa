@@ -333,3 +333,11 @@ test('shop menu (index.html) matches the server catalog: names, categories, pric
  for(const g of menu)for(const it of g.items){n++;const p=byKey.get(g.category+'||'+it.name);assert.ok(p,'Im Server-Katalog fehlt: '+g.category+' / '+it.name);assert.equal(p.cents,Math.round(it.price*100),'Preis weicht ab: '+it.name);assert.deepEqual(it.saucen,p.saucen?.map(s=>catalog.find(c=>c.id===s).name),'Saucen: '+it.name)}
  assert.equal(n,catalog.length,'Anzahl Artikel Shop = Katalog');
 });
+
+test('Produktbilder: eingetragener Dateiname liegt genau so in images/ und wird zuerst geladen',()=>{
+ const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8'),da=new Set(fs.readdirSync(path.join(ROOT,'images')));
+ const i=html.indexOf('const menu = ['),menu=Function(html.slice(i,html.indexOf('\n];',i)+3)+';return menu')();
+ const ohneFoto=menu.flatMap(g=>g.items).filter(x=>!da.has(x.image.replace(/^images\//,''))).map(x=>x.name);
+ assert.deepEqual(ohneFoto,['Vegan Box S','Coca-Cola 0,33l (Mehrweg)','Coca-Cola Zero Sugar 0,33l (Mehrweg)'],'Für diese Artikel gibt es noch kein Foto');
+ assert.match(html,/return product\.image \? \[product\.image, /);
+});
